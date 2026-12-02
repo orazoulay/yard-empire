@@ -4,10 +4,10 @@ import { h, amount, withAmount, bar, label, needText, cap, chip, section, note, 
 import { fmt } from '../format.js';
 import { RANKS, MILESTONES, MEASURES, LOCATIONS, PRESTIGE } from '../data/company.js';
 import { AREAS } from '../data/areas.js';
-import { BUILDS } from '../data/builds.js';
+import { BUILDS, SITE } from '../data/builds.js';
 import { icon } from '../icons.js';
 import { saleLines, bankLines } from '../sim/store.js';
-import { siteHoldText, siteSpareText, parkView, meterAt } from '../sim/hqview.js';
+import { siteShiftText, parkView, meterAt } from '../sim/hqview.js';
 
 const ACTIVITY_ICON = { barbecue: 'barbecue', concert: 'concert', festival: 'star' };
 
@@ -62,39 +62,35 @@ export class HqBuild {
         section('What to build', ...cards),
       ];
     }
-    // The stage in hand: a bar for each good, how many reach the shops a minute, and how long the stage needs at that pace.
+    // The stage in hand: a bar for each good, how many reach the site a minute (from the shops, and from a second shift
+    // at the good's yard while a truck takes it: Company.siteShift), and how long the stage needs at that pace.
     const pace = c.sitePace(), at = c.site.stage;
     const goods = pace.goods.map(g => h('div', { class: 'hq-site-good' },
       h('div', { class: 'hq-need' }, h('span', { text: cap(label(g.item)) }), bar(g.have / g.need, g.have >= g.need ? 'good' : ''), h('b', { text: `${fmt(g.have)} / ${fmt(g.need)}` })),
       // "No bricks reach", "No glass reaches": a name that ends in one s names many
-      h('div', { class: 'hq-sub', text: g.have >= g.need ? 'All here' : g.none && g.looking ? 'Seeing what the trucks leave: they carry on for two minutes' : g.none ? `No ${label(g.item)} ${/[^s]s$/.test(label(g.item)) ? 'reach' : 'reaches'} the shops now`
-        : `${Math.round(g.perMinute)} a minute reach the shops` + (g.share === 'rush' ? ` · a rush order takes the next ${fmt(g.first)} first`
+      h('div', { class: 'hq-sub', text: g.have >= g.need ? 'All here' : g.none ? `No ${label(g.item)} ${/[^s]s$/.test(label(g.item)) ? 'reach' : 'reaches'} the shops now`
+        : (g.shift >= 0.5 ? `${Math.round(g.perMinute)} a minute reach the site, ${Math.round(g.shift)} of them from a second shift` : `${Math.round(g.perMinute)} a minute reach the shops`) + (g.share === 'rush' ? ` · a rush order takes the next ${fmt(g.first)} first`
           : g.share === 'contract' ? ` · shared with a contract, one each, for the next ${fmt(2 * Math.min(g.first, g.need - g.have))}` : '') })));
     const time = pace.seconds != null ? `About ${Math.max(1, Math.ceil(pace.seconds / 60))} min at this pace`
-      : pace.goods.some(g => g.none && !g.looking) ? 'No time can be given: a good this stage needs does not reach a shop. Carry it to the shop yourself, or see the Advisor for where it goes.' : '';
+      : pace.goods.some(g => g.none) ? 'No time can be given: a good this stage needs does not reach a shop. Carry it to the shop yourself, or see the Advisor for where it goes.' : '';
     const stages = running.stages.map((st, i) => h('div', { class: 'hq-stage ' + (i < at ? 'done' : i === at ? 'now' : 'later') },
       h('h4', {}, i < at ? icon('check') : null, h('span', { text: st.name })),
       i === at ? null : h('div', { class: 'hq-sub', text: i < at ? 'Finished' : st.needs.map(needText).join(' and ') })));
     const sendable = c.siteSendable();
-    // A running build comes first: the trucks wait for this stage's goods, and the yards they go to stand still (Company.siteHolds).
-    // trucks: the company owns a route that carries a good some stage asks for, so a stage can hold a yard of it back
-    // What is left comes first (Company.siteLook): the goods of this stage that a truck of the company carries and that no truck waits for
-    const spare = c.siteSpare().filter(item => c.routeDefs.some(d => c.routes[d.id] && d.item === item));
-    const holds = c.siteHolds(), trucks = c.routeDefs.some(d => c.routes[d.id] && BUILDS.some(b => b.stages.some(st => st.needs.some(n => n[0] === d.item))));
+    // No truck waits for the site: the goods this stage still asks for that a truck of the company takes are made a second time (Company.siteShift)
+    const shift = c.site.on ? pace.goods.filter(g => g.have < g.need && c.routeDefs.some(d => c.routes[d.id] && d.item === g.item)).map(g => label(g.item)) : [];
     return [
       this.parkSection(),
       section(running.name, note(`Stage ${at + 1} of ${running.stages.length}: ${running.stages[at].name}`),
         ...goods, time ? row('This stage', time) : null,
-        spare.length ? h('p', { class: 'hq-note hq-sale-line' }, icon('logistics'), h('span', { text: siteSpareText(spare.map(label)) })) : null,
-        holds.routes.length ? h('p', { class: 'hq-note hq-sale-line warn' }, icon('clock'), h('span', { text: siteHoldText(holds.items.map(label), holds.yards.map(id => AREAS.find(a => a.id === id).name)) })) : null,
+        shift.length ? h('p', { class: 'hq-note hq-sale-line' }, icon('logistics'), h('span', { text: siteShiftText(shift, SITE.shift) })) : null,
         h('div', { class: 'hq-actions wrap' },
           this.switch_('Deliveries to the site', 'site-on', c.site.on, () => { c.setSiteOn(!c.site.on); this.game.save(); this.render(); }),
           this.button_(sendable ? `Send ${fmt(sendable)} from the warehouse` : 'Send from the warehouse', 'site-send', () => this.act('send', () => c.sendToSite()), { disabled: !sendable }),
           go, show),
         note('The building rises as the goods arrive. Go to the site to watch, and to walk into it while it has no roof.'),
-        // time away pays at the pace the yards earn, which is lower while a stage holds yards back (Company.routeHeld)
-        note(c.site.on ? `Goods arrive while you play. A rush order is served first, and a contract that needs the same good shares it with the site; time away pays cash at the pace your yards earn${trucks ? ', which is lower while yards stand still for the site' : ''}.`
-          : `Deliveries are stopped: every good is sold as usual${trucks ? ', every truck runs' : ''}, and the site keeps what it has. Goods arrive while you play.`)),
+        note(c.site.on ? 'Goods arrive while you play. A rush order is served first, and a contract that needs the same good shares it with the site; time away pays cash at the pace your yards earn.'
+          : 'Deliveries are stopped: every good is sold as usual, and the site keeps what it has. Goods arrive while you play.')),
       section('Stages', ...stages),
       section('What to build', ...cards),
     ];

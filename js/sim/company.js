@@ -214,8 +214,8 @@ export class Company {
     this.wall = () => Date.now();                                                   // the wall clock in milliseconds: a boost ends by it, game open or not
     this.heldSeason = () => null;                                                   // (itemId, 'YYYY-MM') => was the Season pass held for that month: true, false, null when nobody can tell yet (until the game says, setSeason), or 'forgotten' when nobody can tell any more
     this.seasonTime = () => ({ now: this.wall(), sure: false });                    // the season's clock: { now, sure } (sure: it is the server's), or null while its answer is on its way
-    this.siteFound = {};                                                            // good the stage asks for -> what was found of it at the shops (siteLook); not saved
-    this.siteClock = 0;                                                             // seconds the trucks have run since this game was loaded
+    this.siteDue = {};                                                              // good the stage asks for -> how many the second shift may send now (siteAllow); not saved
+    this.shifted = new Map();                                                       // good -> items per second the second shift sends to the site, for the tab
     this.siteTurn = false;                                                          // a good a contract and the site both need: whose turn it was
     this.marketStep = null;                                                         // the price step the alerts were last checked at
     this.books = new Map();                        // yard id -> smoothed dollars per second, by BOOK_KEYS
@@ -541,6 +541,7 @@ export class Company {
     for (const m of Object.values(this.flow)) m.tick(t);
     if (rushing(this.mods)) this.priceMeter.acc = 0; else this.priceMeter.tick(t);   // a rush of the credits store is not the company's own income: the price waits it out
     for (const m of this.trips.values()) m.tick(t);
+    for (const m of this.shifted.values()) m.tick(t);
     for (const m of this.shopFlow.values()) m.tick(t);
     this.refreshIn = Math.max(0, this.refreshIn - t);
     this.settling = Math.max(0, this.settling - t);
@@ -573,6 +574,7 @@ export class Company {
     // shares it with the site, one good each, so that neither stands still for as long as the other takes.
     if (this.siteWants(item) > 0 && (this.contractsShort(item) <= 0 || (!this.rushNeeds(item) && (this.siteTurn = !this.siteTurn)))) {
       this.book(areaId).site.add(normal);   // not sold: booked at the normal price, like a good stocked for a contract
+      if (item in this.siteDue) this.siteDue[item] = Math.max(-SITE.shift / 2, this.siteDue[item] - 1);   // it counts towards what the second shift may send (siteAllow), over half a minute
       this.give(item, 1);
       return { price, cash: 0, stocked: true, site: true };
     }
@@ -1190,11 +1192,11 @@ export class Company {
    * input in the caller's world and returns false when it cannot (nothing to take, or no room).
    */
   runRoutes(dt, move) {
-    this.siteLook(dt);
+    this.siteAllow(dt);
     if (!this.mods.routes) return;
     for (const d of this.routeDefs) {
       if (!this.routes[d.id]) continue;
-      // A running build comes first (routeHeld): the truck stands, with what it had towards its next load and no more,
+      // A running refit comes first (heldBy): the truck stands, with what it had towards its next load and no more,
       // so that once released it carries at its rate and not in a burst. No fee, no trip.
       if (this.holds(d)) { this.acc[d.id] = Math.min(1, this.acc[d.id] || 0); continue; }
       let acc = (this.acc[d.id] || 0) + ROUTES.rate * this.mods.routeRate * this.paceNow * dt;   // the trucks keep the workers' pace
@@ -1205,104 +1207,70 @@ export class Company {
         this.charge(fee); this.flow.transport.add(fee); this.stats.trucked++;
         if (!this.trips.has(d.id)) this.trips.set(d.id, new RateMeter(0, FINANCE.rateMemory));
         this.trips.get(d.id).add(1);
+        this.siteShift(d.item);
       }
       this.acc[d.id] = acc;
     }
   }
   /**
-   * A running build comes first (the owner's rule of 20 November 2026, chosen from three that were measured): while a
-   * stage of the building site still asks for a good, no truck takes that good: it stays at its maker's shop, where the
-   * site takes it; the rest of the time every yard runs at full. The region's machines are 1 : 1 on chairs and cars and
-   * took every one that was made, so a build that asked for them never finished, and the rule was first made for the
-   * trucks into the region alone. The owner widened it to every truck the same day: what is left at the shops of a good
-   * a truck takes depends on which routes a company owns, and one with the ring truck to the Department Store and
-   * without the gold truck to the Jewelry got one ring in an hour for the tower's lobby. In the first twenty yards
-   * three routes carry a good a build asks for: glass to the Automobile Factory, gems to Robotics and rings to the
-   * Department Store. No stage asks for a good together with something made of it (tests/construction.test.mjs), so a
-   * truck that waits never stops the stage it waits for. The rule reads the site's own state (saved already), so
-   * nothing is saved for it, and the game and the simulators share it because both run their trucks through runRoutes().
-   * holds(d) is the rule; routeHeld(d) says it for the screen.
+   * A second shift for the site: no truck waits for a build (2 December 2026: the owner asked that all of it be made to
+   * work and left the how to me; docs/business/ECONOMY_DESIGN.md, "A second shift for the site", has the measurements).
+   * A build takes its goods where goods are sold, at the shops, and a truck takes a good before it reaches one. So the
+   * region's trucks, which take every chair and car, left a build nothing; from 20 November 2026 a running build came
+   * first and no truck took a good a stage asked for, and the yards behind it stood still. With Global Logistics that
+   * stopped nearly everything a company earns, and letting the site take what is left (the morning of 2 December)
+   * mended it for bricks alone: every glass and chair a build is given is one the island is not made of, however the
+   * trucks are told to share, so the four builds still cost a finished company five to seven hours of its income.
+   * Now the trucks always carry, and while the running stage asks for a good, the yard that makes it works a second
+   * shift: for every one a truck takes, one more is made for the site (siteShift). SITE.shift bounds what the site is
+   * given of one good a minute, the goods it takes at the shops counted in (siteAllow, sale): about what it was given
+   * while every truck waited, so a build takes as long as it did and stops nothing. What the shift makes was never for
+   * sale: it is not income, no yard's books have it, and it adds nothing to the least a finished build pays.
+   * Nothing is saved for it, and the game and the simulators share it because both run their trucks through runRoutes().
    *
    * Stage 5 gets what is left (26 November 2026). Global Logistics is made of the goods the earlier yards have to spare
    * at the shops, and the shops are also where a refit takes its ship parts (sale()). A truck takes a good before it
    * reaches a shop: with the route from the Shipyard to the Container Works owned no ship part reached one, in any
-   * company measured, and a refit that was paid for would have waited for good. So a truck into a yard of stage 5 also
+   * company measured, and a refit that was paid for would have waited for good. So a truck into a yard of stage 5
    * leaves a good while the running refit asks for it. A good marked for export stops no truck: a ship loads what is
    * left at the shops, as it did before stage 5 (the Aircraft Factory's truck takes processors a ship would load), and
    * what stage 5 makes of a good is worth several times a voyage's premium on it (truckedFirst() is for the Port's line).
-   * heldBy(d) says what holds a route: 'site', 'refit', or null when it carries.
+   * heldBy(d) says what holds a route: 'refit', or null when it carries. holds(d) is the rule; routeHeld(d) says it for the screen.
    */
   heldBy(d) {
     if (!this.routes[d.id]) return null;
-    if (this.siteWants(d.item) > 0 && this.siteFound[d.item]?.waits) return 'site';
     return this.globalYards.includes(d.to) && this.refitWants(d.item) > 0 ? 'refit' : null;
   }
   holds(d) { return this.heldBy(d) !== null; }
   /**
-   * What is left comes first (2 December 2026, the owner's word after Global Logistics was measured). A held truck
-   * stops the yard it goes to and every yard fed from that one, and since the island is fed from the Shipyard a stage
-   * that asked for bricks stopped nearly everything a company earns, for half of every build, while thirty bricks a
-   * minute were left at the shops with every truck running. So the site first takes what the trucks leave. When a
-   * stage begins to ask for a good, its trucks carry on for SITE.trySeconds while the goods that reach the shops are
-   * counted; if fewer than SITE.left a minute arrived, the trucks wait from then on for as long as the stage asks, as
-   * the rule of 20 November has it (with them waiting, how much would be left cannot be seen). Otherwise no truck
-   * waits, and the count is taken again every SITE.trySeconds: under SITE.leftLow a minute, they wait.
-   * What was found is kept per good while the site asks for it, through a change of stage, and forgotten when it stops
-   * asking (the stage has it, the player's switch, the build is finished). It is not saved: a game just loaded finds
-   * out anew, with its trucks carrying meanwhile. Run with the trucks (runRoutes), so the game and the simulators share it.
+   * What the second shift may send: SITE.shift a minute of each good the stage asks for. Five seconds' worth can be saved
+   * up and no more, so that it is a pace and not a pile, while two trucks that load in the same moment both count. A
+   * good the site takes at a shop is taken off it (sale), down to half a minute's worth: workers bring goods to a shop
+   * by the armful, and an armful must count as much as the same goods one by one.
    */
-  siteLook(dt) {
-    const now = (this.siteClock += dt), found = this.siteFound;
-    for (const item in found) if (!(this.siteWants(item) > 0)) delete found[item];
-    for (const [item] of this.siteStage()?.needs || []) {
-      if (!(this.siteWants(item) > 0)) continue;
-      const seen = this.records.goods[item] || 0, f = (found[item] ||= { waits: false, spare: false, since: now - dt, seen });
-      if (f.waits || now - f.since < SITE.trySeconds - 1e-6) continue;
-      const left = (seen - f.seen) / (now - f.since) * 60;
-      if (left < (f.spare ? SITE.leftLow : SITE.left)) Object.assign(f, { waits: true, spare: false });
-      else Object.assign(f, { spare: true, since: now, seen });
-    }
+  siteAllow(dt) {
+    const due = this.siteDue, step = SITE.shift / 60 * dt, most = SITE.shift / 12;
+    for (const item in due) if (!(this.siteWants(item) > 0)) delete due[item];
+    for (const [item] of this.siteStage()?.needs || []) if (this.siteWants(item) > 0) due[item] = Math.min(most + step, (due[item] || 0) + step);
   }
-  /** The goods of the running stage of which enough is left at the shops: the site takes them and no truck waits (siteLook). In the stage's order. */
-  siteSpare() { return this.siteNeeds().map(g => g.item).filter(item => this.siteWants(item) > 0 && this.siteFound[item]?.spare); }
+  /** A truck took one `item`: if the running stage asks for it, its yard makes one more for the site (see heldBy). */
+  siteShift(item) {
+    if (!(this.siteWants(item) > 0) || !(this.siteDue[item] >= 1)) return;
+    this.siteDue[item]--;
+    if (!this.shifted.has(item)) this.shifted.set(item, new RateMeter(0, FINANCE.rateMemory));
+    this.shifted.get(item).add(1);
+    this.give(item, 1, false);
+  }
+  /** How many of `item` a second the second shift sends to the site now. */
+  shiftRate(item) { return this.siteWants(item) > 0 ? this.shifted.get(item)?.rate || 0 : 0; }
   /** @returns why an owned route does not carry now, in the player's words, or null when it carries */
-  routeHeld(d) {
-    const why = this.heldBy(d), label = this.items[d.item].label;
-    return why === 'site' ? `Waiting: the building site needs ${label}` : why === 'refit' ? `Waiting: the ship's refit needs ${label}` : null;
-  }
-  /**
-   * What the rule holds back now, for the screens: the routes that stand, the goods of the stage they wait for (in the
-   * stage's order), and the yards that stand still for it, in the order of the yards: those the held routes go into,
-   * and those whose material comes from one of them over a route the company owns (the Aircraft Factory takes the
-   * processors Advanced Technology makes, the Department Store the robots of Robotics). A yard has one recipe, so a
-   * yard without one of its materials makes nothing.
-   * because: per yard that stands still, the held goods that stop it (its own held routes', or those of the yard it is fed from).
-   */
-  siteHolds() {
-    const routes = this.routeDefs.filter(d => this.heldBy(d) === 'site'), order = this.siteNeeds().map(g => g.item);
-    const because = new Map();
-    for (const d of routes) because.set(d.to, new Set([...(because.get(d.to) || []), d.item]));
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const d of this.routeDefs) {
-        if (!this.routes[d.id] || !because.has(d.from)) continue;
-        const had = because.get(d.to) || new Set(), now = new Set([...had, ...because.get(d.from)]);
-        if (now.size > had.size) { because.set(d.to, now); grew = true; }
-      }
-    }
-    const inOrder = set => order.filter(item => set.has(item)), yards = this.areas.filter(a => because.has(a.id));
-    return { routes: routes.map(d => d.id), items: order.filter(item => routes.some(d => d.item === item)),
-      yards: yards.map(a => a.id),
-      because: Object.fromEntries(yards.map(a => [a.id, inOrder(because.get(a.id))])) };
-  }
-  /** A machine of yard `areaId` waits for `item` because the building site comes first: its route into the yard is held. */
-  heldForSite(areaId, item) { return this.heldFor(areaId, item) === 'site'; }
-  /** Why the route that brings `item` into yard `areaId` stands still ('site', 'refit'), or null: for the machine's label. */
+  routeHeld(d) { return this.heldBy(d) === 'refit' ? `Waiting: the ship's refit needs ${this.items[d.item].label}` : null; }
+  /** Why the route that brings `item` into yard `areaId` stands still ('refit'), or null: for the machine's label. */
   heldFor(areaId, item) { const d = this.routeDefs.find(x => x.to === areaId && x.item === item); return d ? this.heldBy(d) : null; }
   /**
    * The yards of stage 5 that stand still because a running refit comes first, for the Advisor, in the order of the
    * yards: those a held route goes into, and those fed from one of them over a route the company owns (the Rail
-   * Terminal, the Air Cargo Hub and the World Hub take the Container Works' containers), as in siteHolds().
+   * Terminal, the Air Cargo Hub and the World Hub take the Container Works' containers).
    */
   refitHolds() { return this.fedFrom(this.routeDefs.filter(d => this.heldBy(d) === 'refit').map(d => d.to)); }
   /**
@@ -1855,7 +1823,7 @@ export class Company {
     this.routes = {}; this.stock = {}; this.offers = []; this.active = []; this.readyIds.clear(); this.acc = {};
     this.port.reset();       // the ships, their holds and a voyage at sea go with the company: nothing is paid later
     this.market.hold = {};   // the market itself goes on: its seed and clock stay, and it waits until the Metropolis is open again
-    this.books.clear(); this.shopFlow.clear(); this.trips.clear();
+    this.books.clear(); this.shopFlow.clear(); this.trips.clear(); this.shifted.clear(); this.siteDue = {};
     for (const m of Object.values(this.flow)) m.rate = 0;
     this.legacy.stars += offer.stars; this.legacy.sales++;
     e.scaleCosts(this.costScale());   // the new company is a bigger build
@@ -1897,11 +1865,11 @@ export class Company {
     return need ? need[1] - (this.site.given[item] || 0) : 0;
   }
   /** The player's switch: off, every good is sold as usual and what the site has stays. */
-  setSiteOn(on) { this.site.on = !!on; if (!on) this.siteFound = {}; }   // switched on again, the site finds out anew what the trucks leave (siteLook)
-  /** `n` of a good reach the site. Its value at the normal price is kept, for the least a finished build pays. */
-  give(item, n) {
+  setSiteOn(on) { this.site.on = !!on; }
+  /** `n` of a good reach the site. Their value at the normal price is kept, for the least a finished build pays, unless they were never for sale (`sold` false: the second shift's). */
+  give(item, n, sold = true) {
     this.site.given[item] = (this.site.given[item] || 0) + n;
-    this.site.value += n * this.econ.price(item);
+    if (sold) this.site.value += n * this.econ.price(item);
     this.siteCheck();
   }
   /** A stage with everything it needs is finished and the next begins; the last one finishes the build and pays for it. */
@@ -1949,18 +1917,18 @@ export class Company {
     return moved;
   }
   /**
-   * How fast the running stage fills: per good how many reach the shops a minute, and the seconds the stage needs at
-   * that pace (its slowest good decides). `none` marks a good that does not reach a shop now; then no time can be given.
+   * How fast the running stage fills: per good how many reach the site a minute (`shift` of them from its yard's second
+   * shift, the rest from the shops), and the seconds the stage needs at that pace (its slowest good decides). `none`
+   * marks a good of which none arrives now; then no time can be given.
    */
   sitePace() {
     const goods = this.siteNeeds().map(g => {
-      const perMinute = this.shopRate(g.item) * 60, flowing = perMinute >= SITE.none, left = g.need - g.have;
-      // the two minutes in which its trucks carry on and what reaches the shops is counted (siteLook)
-      const f = this.siteFound[g.item], looking = left > 0 && !!f && !f.waits && !f.spare && this.routeDefs.some(d => this.routes[d.id] && d.item === g.item);
+      // what reaches the site a minute: the goods that reach the shops, and those its yard's second shift makes (siteShift)
+      const left = g.need - g.have, shift = left > 0 ? this.shiftRate(g.item) * 60 : 0, perMinute = this.shopRate(g.item) * 60 + shift, flowing = perMinute >= SITE.none;
       // A contract that needs the same good: a rush order takes all of them first, any other shares them one for one.
       const first = left > 0 ? Math.max(0, this.contractsShort(g.item)) : 0, share = !first ? null : this.rushNeeds(g.item) ? 'rush' : 'contract';
-      const arrivals = left + (share === 'rush' ? first : Math.min(first, left));   // goods that must reach the shops before the site has its own
-      return { ...g, perMinute: flowing ? perMinute : 0, none: left > 0 && !flowing, looking, first, share, seconds: left > 0 && flowing ? arrivals / (perMinute / 60) : null };
+      const arrivals = left + (share === 'rush' ? first : Math.min(first, left));   // goods that must arrive before the site has its own
+      return { ...g, perMinute: flowing ? perMinute : 0, shift: flowing ? shift : 0, none: left > 0 && !flowing, first, share, seconds: left > 0 && flowing ? arrivals / (perMinute / 60) : null };
     });
     const open = goods.filter(g => g.have < g.need);
     const seconds = !open.length || open.some(g => g.none) ? null : Math.max(...open.map(g => g.seconds));
@@ -2024,10 +1992,9 @@ export class Company {
    * What the Advisor needs to know about one yard (see advise() in js/sim/advice.js): its books, what its
    * machines did in the last minute, and which of the usual remedies are still open to the player.
    * @param watched { starved, blocked, missing, seconds } from a YardWatch, or nothing while it has not been watched yet
-   * @param holds   Company.siteHolds(), worked out once for a screen that asks about every yard
-   * @param refit   Company.refitHolds(), the same
+   * @param refit   Company.refitHolds(), worked out once for a screen that asks about every yard
    */
-  yardFacts(id, watched = null, holds = this.siteHolds(), refit = this.refitHolds()) {
+  yardFacts(id, watched = null, refit = this.refitHolds()) {
     const area = this.areas.find(a => a.id === id), r = this.yardReport(id), w = watched || { starved: 0, blocked: 0, missing: null, seconds: 0 };
     const open = d => !this.routes[d.id] && !this.routeState(d).lock;
     const routeIn = w.missing ? this.routeDefs.find(d => d.to === id && d.item === w.missing) || null : null;
@@ -2040,8 +2007,6 @@ export class Company {
       // grows: the yard it comes from still has upgrades to buy, so it can be made to send more
       routeIn: routeIn && { from: this.areas.find(a => a.id === routeIn.from).name, owned: !!this.routes[routeIn.id], buyable: open(routeIn),
         grows: this.areas.find(a => a.id === routeIn.from).upgrades.some(u => !this.econ.has(u.id)) },
-      // the yard stands still because a running build comes first (routeHeld): the goods of the stage the trucks leave for it, or null
-      siteHold: holds.because[id] ? holds.because[id].map(item => this.items[item].label) : null,
       // a yard of stage 5 stands still because a running refit comes first (heldBy): its trucks leave the ship parts
       refitHold: refit.includes(id),
       routeOut: this.routeDefs.some(d => d.from === id && open(d)),

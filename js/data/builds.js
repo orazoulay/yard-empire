@@ -8,10 +8,8 @@
 // chairs and cars a surplus does, and of bread and gift sets, which no machine used before Global Logistics
 // (SITE.surplus). tests/construction.test.mjs fails for a build that asks for any other good, and
 // tests/simulate-site.test.mjs measures every good a build asks for in four finished companies, from Trucking alone to
-// every manager fully trained: at least 5 a minute must reach the shops in each, or, of a good a truck carries,
-// the site while a stage asks for it (SITE.surplus below).
-// A stage may not ask for a good together with something made of it (glass and cars, rings and gift sets): the truck
-// that waits for the stage would stop the yard the stage waits for. tests/construction.test.mjs fails for such a stage.
+// every manager fully trained: at least 5 a minute must reach the site in each, from the shops or from its yard's
+// second shift (SITE.shift below).
 // Tools and power cells are not on the list. The builds asked for them until 18 November 2026, after a measurement
 // in one company only, the one with the fastest trucks; in every other the trucks take them all, and the house
 // stood still at "200 tools". Glass took the tools' place, and the foundations are of bricks alone.
@@ -27,31 +25,18 @@ export const SITE = {
   yards: 20,     // the site opens when this many yards are open: the yards up to the Department Store
   floor: 1.5,    // a build pays at least this many times the normal price of the goods it was given
   none: 0.5,     // fewer than this many of a good a minute at the shops counts as "none reaches the shops"
-  // Goods a machine uses, of which more is made than the machines and trucks take: a surplus reaches the shops.
-  // The least measured a minute over the four finished companies of tests/simulate.test.mjs, with nobody playing:
-  // glass 34, gems 34, rings 17 (the game in a browser gave 28, 45 and 18).
-  // Bricks, chairs and cars have been materials of the region since November 2026 (the Shipyard and the Aircraft
-  // Factory), so they are on this list for the builds to keep asking for them. The region's machines take every chair
-  // and every car that is made, and with every manager nearly all the glass and gems; so, by the owner's rule of
-  // 20 November 2026, a running build comes first: while a stage asks for one of these goods no truck takes it, it
-  // stays at the shops for the site (Company.routeHeld), and the yards that need it stand still. The rule was first
-  // for the trucks into the region alone; the surplus above was measured in companies that own every route, and one
-  // that owned the ring truck to the Department Store and not the gold truck to the Jewelry had no ring left for the
-  // tower's lobby, so the owner widened it to every truck the same day.
-  // tests/simulate-site.test.mjs measures what reaches the site with a stage running that asks for it: 24 to 85 a
-  // minute of each, in the four companies (rings 20 to 31 without the gold truck). With no build running the trucks
-  // take them; at the shops only bread, rings and gift sets are measured then.
-  // Bread and gift sets have been materials of Global Logistics since 26 November 2026 (the Rail Terminal and the World
-  // Hub), whose trucks take all that is left of them, so they are on this list too: the same rule keeps them for a stage
-  // that asks for them, and the same test measures them at the site.
+  // Goods a machine uses that a build may ask for. A build takes its goods at the shops, and a truck takes a good
+  // before it reaches one: of glass, gems and rings a company of the first twenty yards has a surplus there (at least
+  // 34, 34 and 17 a minute over the four finished companies of tests/simulate.test.mjs), while the region's machines
+  // take every chair, brick and car, and those of Global Logistics all the bread and gift sets. So a good on this list
+  // also reaches the site from its yard's second shift (`shift` below), whichever routes a company owns.
   surplus: ['glass', 'gem', 'ring', 'brick', 'chair', 'car', 'bread', 'giftset'],
-  // What is left comes first (2 December 2026; Company.siteLook). With Global Logistics a held truck stops nearly
-  // everything a company earns, and of some goods plenty is left at the shops with every truck running (thirty bricks
-  // a minute in a finished company). So when a stage begins to ask for a good its trucks carry on for `trySeconds`,
-  // and wait after them only if fewer than `left` a minute of it reached the shops. A good that does not make its
-  // trucks wait is looked at again every `trySeconds`, and they wait once fewer than `leftLow` a minute are left.
-  // `left` is about the least a build was given of a good while every truck waited (24 a minute, above).
-  left: 20, leftLow: 15, trySeconds: 120,
+  // A second shift for the site (2 December 2026; Company.siteShift). No truck waits for a build: while the running
+  // stage asks for a good, the yard that makes it makes one more for the site for every one a truck takes. `shift` is
+  // the most the site is given of one good a minute, what it takes at the shops counted in: about what it was given
+  // from 20 November to 2 December 2026, while every truck waited for a stage (43 to 65 a minute of each good in a
+  // finished company), so a build takes about as long as it did and stops no yard.
+  shift: 60,
   // The plot, east of the Department Store. The camera looks north, so ground south of a yard is behind it.
   plot: { minX: 92, maxX: 116, minZ: 99, maxZ: 123 },
   // The way in: an opening in the east fence of the Department Store (the fence stands at x) and one opposite it in the

@@ -6,7 +6,7 @@ import { h, money, withAmount, amount, bar, cap, chip, section, note } from './k
 import { icon } from '../icons.js';
 import { fmt } from '../format.js';
 import { clockText } from '../sim/company.js';
-import { portHoldText, truckedFirstText, refitStopsText } from '../sim/hqview.js';
+import { truckedFirstText, refitStopsText } from '../sim/hqview.js';
 
 const pct = share => `+${Math.round(share * 100)}%`;
 
@@ -16,7 +16,6 @@ export class HqPort {
     const r = this.company.portReport(), two = r.ships.length > 1;
     const goods = r.goods.filter(g => g.open);
     return [
-      this.portHold(r),
       this.truckedFirst(),
       this.portSteps(r.steps),
       section(two ? 'Your ships' : 'Your ship', ...(r.ships.length ? r.ships.map(s => this.shipCard(s, r.routes, two))
@@ -27,21 +26,6 @@ export class HqPort {
       note('Marked goods go aboard while a ship is at the quay with room. The rest is sold as always.')),
       section('Refits', ...this.refitCards(r)),
     ];
-  }
-  /**
-   * One line, only while a good the Port waits for is not being made because a running build comes first: ship parts
-   * for the refit that runs, or a good marked for export, made by a yard that stands still for the site (cars, robots and
-   * gift sets are made in the Metropolis, whose yards wait for glass, gems and rings as the region's do).
-   */
-  portHold(r) {
-    const c = this.company, holds = c.siteHolds();
-    if (!holds.yards.length) return null;
-    const waited = new Set(r.goods.filter(g => g.marked).map(g => g.item));
-    if (c.port.refit.at) waited.add('shippart');
-    const stopped = r.goods.map(g => g.item).filter(item => waited.has(item) && holds.yards.includes(c.maker[item]));   // in the order of the tab's goods
-    if (!stopped.length) return null;
-    return h('p', { class: 'hq-note hq-sale-line warn' }, icon('clock'),
-      h('span', { text: portHoldText(stopped.map(item => c.items[item].label), holds.items.map(item => c.items[item].label)) }));
   }
   /**
    * One line while a good marked for export is one the trucks into Global Logistics take before it reaches a shop

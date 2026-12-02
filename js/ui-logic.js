@@ -9,16 +9,15 @@ export const cap = text => (text ? text[0].toUpperCase() + text.slice(1) : '');
 
 // --- a machine's label -------------------------------------------------------------------------------
 /**
- * What a machine of the city, the Metropolis or the region says when it waits for a material: "NEEDS CHAIRS", or, when
- * the trucks leave that material for the building site's running stage (Company.heldFor), "CHAIRS GO TO THE SITE"; in
- * stage 5 also, for a running refit, "SHIP PARTS GO TO THE REFIT".
+ * What a machine of the city, the Metropolis, the region or stage 5 says when it waits for a material: "NEEDS CHAIRS",
+ * or, in stage 5 while the trucks leave the ship parts for a running refit (Company.heldFor), "SHIP PARTS GO TO THE REFIT".
+ * No truck leaves a material for the building site (Company.siteShift).
  * @param label  the material's name as the items have it ('chairs', 'glass')
- * @param to     where the trucks leave it for: 'site' (or true) or 'refit'; anything else: nowhere, it is only missing
+ * @param to     where the trucks leave it for: 'refit'; anything else: nowhere, it is only missing
  */
 export function waitLabel(label, to = null) {
-  const name = label.toUpperCase(), where = to === true ? 'site' : to;
-  if (where !== 'site' && where !== 'refit') return 'NEEDS ' + name;
-  return `${name} ${/[^S]S$/.test(name) ? 'GO' : 'GOES'} TO THE ${where.toUpperCase()}`;
+  const name = label.toUpperCase();
+  return to === 'refit' ? `${name} ${/[^S]S$/.test(name) ? 'GO' : 'GOES'} TO THE REFIT` : 'NEEDS ' + name;
 }
 
 // --- the loading screen ----------------------------------------------------------------------------

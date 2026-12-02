@@ -290,7 +290,7 @@ export class ProcessorStation extends Station {
     // City machines get their materials from far away, so they say which one they are waiting for:
     // at once when they already hold the other one, otherwise after standing still for a while.
     const holdsOne = this.sim.kinds > 1 && this.sim.counts.some(n => n > 0);
-    // A machine whose material the trucks leave for the building site or a running refit says so (Company.heldFor): "CHAIRS GO TO THE SITE".
+    // A machine whose material the trucks leave for a running refit says so (Company.heldFor): "SHIP PARTS GO TO THE REFIT".
     const waiting = this.inCity && !this.sim.busy && (holdsOne || this.idle > 6) ? this.sim.missing : null;
     const status = waiting ? waitLabel(ITEMS[waiting].label, game.company.heldFor(this.area, waiting)) : this.sim.allFull ? 'FULL' : '';
     if (status !== this.status) { this.status = status; this.statusLabel.el.textContent = status; }

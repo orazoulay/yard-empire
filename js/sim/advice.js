@@ -7,7 +7,6 @@
 // what would fix it. A yard that runs well gets no advice, and neither does a yard nothing more can be done
 // for: in a finished yard the machines wait for material most of the time, because machines outrun carriers,
 // and saying so on every card would bury the advice that matters.
-import { andList, LET_RUN } from './hqview.js';
 
 export const ADVICE = {
   every: 5,          // seconds of play between two readings of the machines
@@ -112,14 +111,8 @@ export function advise(y) {
     if (y.training) return { kind: 'blocked', problem: 'Finished goods pile up at the machines.', fix: 'Research the Training program: workers walk faster.', go: 'research' };
     return { kind: 'blocked', problem: 'Finished goods pile up at the machines.', fix: 'Carry some to the shop yourself.', go: 'yard' };
   }
-  // A yard that stands still because a running build comes first: the trucks leave the stage's goods at the
-  // shops for the site (Company.siteHolds). Nothing is wrong with the yard; the player's switch for the site decides.
-  if (y.siteHold && (starved || (y.age >= ADVICE.window && y.profit < 0))) {
-    return { kind: 'starved', problem: `The machines wait for ${what}: the building site comes first.`,
-      fix: `The trucks leave the ${andList(y.siteHold)} for the stage that is being built. ${LET_RUN}`, go: 'construction' };
-  }
-  // A yard of stage 5 that stands still because a running refit comes first (Company.refitHolds): the same. The building
-  // site is named before it: its switch stops more.
+  // A yard of stage 5 that stands still because a running refit comes first (Company.refitHolds). Nothing is wrong with
+  // the yard: its trucks run again once the refit has its ship parts. (No yard stands still for the building site.)
   if (y.refitHold && (starved || (y.age >= ADVICE.window && y.profit < 0))) {
     return { kind: 'starved', problem: `The machines wait for ${what}: the ship's refit comes first.`,
       fix: 'The trucks leave the ship parts for the refit, and run again once it has them.', go: 'port' };

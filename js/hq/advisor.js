@@ -16,8 +16,8 @@ export class HqAdvisor {
   advisor() {
     const c = this.company, econ = this.game.econ, watch = this.game.watch;
     const KIND = { carriers: 'Nobody carrying', blocked: 'Goods pile up', starved: 'Waiting for material', loss: 'Losing money' };
-    const holds = c.siteHolds(), refit = c.refitHolds();   // once for every yard: what a running build holds back, and a running refit
-    const tips = AREAS.filter(a => econ.areaOpen(a.id)).map(a => ({ a, tip: advise(c.yardFacts(a.id, watch?.read(a.id), holds, refit)) })).filter(x => x.tip);
+    const refit = c.refitHolds();   // once for every yard: what a running refit holds back
+    const tips = AREAS.filter(a => econ.areaOpen(a.id)).map(a => ({ a, tip: advise(c.yardFacts(a.id, watch?.read(a.id), refit)) })).filter(x => x.tip);
     const settling = c.age < ADVICE.window;
     const cards = tips.map(({ a, tip }) => {
       const lock = tip.go === 'research' || tip.go === 'logistics' ? c.tabLock(tip.go) : null;

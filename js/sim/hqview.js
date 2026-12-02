@@ -208,15 +208,10 @@ export function parkAdvice(v) {
 /** Names in a sentence: "chairs", "chairs and glass", "bricks, chairs and glass". */
 export function andList(names) { return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1); }
 
-// --- a running build comes first (Company.routeHeld) ----------------------------------------------------
-// While a stage of the building site asks for a good of which too little is left at the shops (Company.siteLook), the
-// trucks leave it there, whichever yard they go to. The
-// player's switch for the site is then the choice "build now, or let the trucks run", and every screen that shows a
-// held route or a yard standing still for it says so, and names the switch.
-export const LET_RUN = 'Switch off Deliveries to the site to let the trucks run.';
-// The trucks into stage 5 also leave the ship parts for a running refit (Company.heldBy): what lets a held route run,
-// for its card in the Logistics tab.
-export const RUNS_AGAIN = { site: LET_RUN, refit: 'The trucks run again once the refit has them.' };
+// --- a truck that waits (Company.routeHeld) ---------------------------------------------------------------
+// No truck waits for the building site (Company.siteShift). The trucks into stage 5 leave the ship parts for a running
+// refit (Company.heldBy): what lets a held route run, for its card in the Logistics tab.
+export const RUNS_AGAIN = { refit: 'The trucks run again once the refit has them.' };
 /**
  * The Port tab, under the refits, while a truck into stage 5 carries ship parts: what a refit stops, said before one is
  * paid for (`running` false) and while one is built. yards: the names of the yards that stand still.
@@ -228,19 +223,12 @@ export const refitStopsText = (yards, running) => {
 };
 /** The Port tab, when a marked good is one the trucks into stage 5 take before it reaches a shop (goods: their names). */
 export const truckedFirstText = goods => `The trucks to Global Logistics take the ${andList(goods)} first: a ship loads what they leave at the shops.`;
-/** The Construction tab: the goods the trucks leave for this stage, and the yards that stand still meanwhile. */
-export const siteHoldText = (goods, yards) => `The trucks leave the ${andList(goods)} for this stage. Standing still until it has them: ${yards.join(', ')}. ${LET_RUN}`;
 /**
- * The Construction tab, for the goods of this stage that a truck carries and of which enough is left at the shops
- * (Company.siteSpare): the site takes what is left, and nothing stands still for them. A name that ends in one s names many
- * ("bricks are", "glass is").
+ * The Construction tab, for the goods of this stage that a truck of the company takes (goods: their names, in the
+ * stage's order): the trucks carry on, and the yards that make them work a second shift for the site (Company.siteShift).
+ * perMinute: SITE.shift, the most the site is given of one good a minute.
  */
-export const siteSpareText = goods => { const one = goods.length === 1 && !/[^s]s$/.test(goods[0]); return `Enough ${andList(goods)} ${one ? 'is' : 'are'} left at the shops: the site takes ${one ? 'it' : 'them'}, and no truck waits.`; };
-/** The Port tab, when a good it waits for is made by a yard that stands still for the site (products: their names). */
-export const portHoldText = (products, goods) => {
-  const what = andList(products);
-  return `${what[0].toUpperCase() + what.slice(1)} are not being made: the building site takes the ${andList(goods)} first. Switch off Deliveries to the site, on the Construction tab, to let the trucks run.`;
-};
+export const siteShiftText = (goods, perMinute = 60) => `No truck waits for this stage. A second shift makes its ${andList(goods)}: one more for every one a truck takes, up to ${perMinute} a minute.`;
 
 // --- truck routes -----------------------------------------------------------------------------------
 /** The routes that can be bought together with the cash on hand, cheapest first so that it is as many as possible, and their price. */

@@ -12,7 +12,7 @@ import { ITEMS } from './data/areas.js';
 import { bend, pace, wayAround } from './sim/yard.js';
 
 const SPEED = 6.5, WAIT = 1.4;
-const HELD_EVERY = 0.25;   // seconds between two looks at whether a route is held: the rule changes with the site's stages, not every frame
+const HELD_EVERY = 0.25;   // seconds between two looks at whether a route is held (Company.holds: for a running refit): that changes with a refit, not every frame
 const PAINT = [0xd63a2f, 0x2f7fd6, 0xe0a52f, 0x3aa35a, 0x8e5bd6];
 const CAB = { roughness: 0.35, metalness: 0.3 };   // the finish of a cab, in whatever paint
 const STOP = { x: 5.4, z: 2.6 };   // where a truck stops, from the middle of a machine: beside the end of its belt, a truck's nose away from it, clear of whoever works there
@@ -152,7 +152,7 @@ export class Trucks {
 
   drive(t, dt) {
     if (t.held) {
-      // held: a truck driving in loaded turns back (its goods stay at the shops, for the site), and one back at the
+      // held: a truck driving in loaded turns back (its goods stay at the shops, for the refit), and one back at the
       // machine it loads at stands there, empty, until the hold ends; then its wait runs out and it sets off loaded
       if (t.wait <= 0 && t.dir > 0) { t.dir = -1; t.cargo.visible = false; }
       if (t.s <= 0) t.wait = WAIT;
