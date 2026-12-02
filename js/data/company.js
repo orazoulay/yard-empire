@@ -24,9 +24,14 @@ export const RANKS = [
   { name: 'Business Owner', xp: 2500, icon: '💼' },
   { name: 'Corporation CEO', xp: 6000, icon: '🏢' },
   { name: 'Industrial Tycoon', xp: 25000, icon: '🎩' },
-  { name: 'Global Business Empire', xp: 80000, icon: '🌍' },
+  // The bridge to Global Logistics asks for this rank (the Aircraft Factory's gate, js/data/areas.js). It was 80,000 until
+  // 2 December 2026: measured, a company has the Aircraft Factory built with about 57,000, and the whole game gives
+  // about 75,000, so the bridge stood closed for nine hours of play and stage 5 was then bought in two minutes
+  // (docs/business/ECONOMY_DESIGN.md, "Global Logistics: stage 5, part one"). At 50,000 a company that takes contracts
+  // and does its research has the rank when it has the bridge's money, as it has the road to the coast's.
+  { name: 'Global Business Empire', xp: 50000, icon: '🌍' },
   // The ninth rank needs more than experience: Commercial Metropolis fully built, once (kept through a sale of
-  // the company). 250,000 continues the steps before it (25,000, then 80,000: about three times more each).
+  // the company). 250,000 is for the companies after the first: one game gives about 75,000.
   { name: 'Industry Legend', xp: 250000, needs: 'metropolis', needsText: 'once Commercial Metropolis is fully built' },
 ];
 
@@ -153,7 +158,8 @@ export const MARKET = {
 /**
  * The port of the International Region (rules in js/sim/port.js and js/sim/company.js). A ship takes finished goods
  * overseas and comes back with their normal price and a premium. `seconds` is the voyage there and back in seconds of
- * play; out of sight a ship moves as the workers earn. `locations`: whose goods a ship takes. `part`: the good a refit
+ * play; out of sight a ship moves as the workers earn. `locations`: whose goods a ship takes (Global Logistics joined on
+ * 2 December 2026: with its routes owned the trucks take every ship part and aircraft, and a ship had little left). `part`: the good a refit
  * is made of. A refit costs `minutes` of the company's reference income when it is started and then takes `parts`
  * as they reach the shop. The hold, the times and the premiums were set by the simulators (docs/business/ECONOMY_DESIGN.md,
  * "The International Region: the port and export").
@@ -172,7 +178,7 @@ export const PORT = {
     { id: 'ocean', name: 'Across the ocean', seconds: 900, premium: 0.12 },
     { id: 'east', name: 'The Far East', seconds: 2400, premium: 0.18 },
   ],
-  locations: ['metropolis', 'region'],
+  locations: ['metropolis', 'region', 'global'],
   part: 'shippart',
   refits: [
     { id: 'hold', name: 'Deeper hold', desc: 'The hold takes 900 goods', parts: 400, minutes: 30, xp: 300, effect: { hold: 900 } },
