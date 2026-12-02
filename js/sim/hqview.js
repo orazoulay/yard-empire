@@ -209,7 +209,8 @@ export function parkAdvice(v) {
 export function andList(names) { return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1); }
 
 // --- a running build comes first (Company.routeHeld) ----------------------------------------------------
-// While a stage of the building site asks for a good, the trucks leave it at the shops, whichever yard they go to. The
+// While a stage of the building site asks for a good of which too little is left at the shops (Company.siteLook), the
+// trucks leave it there, whichever yard they go to. The
 // player's switch for the site is then the choice "build now, or let the trucks run", and every screen that shows a
 // held route or a yard standing still for it says so, and names the switch.
 export const LET_RUN = 'Switch off Deliveries to the site to let the trucks run.';
@@ -229,6 +230,12 @@ export const refitStopsText = (yards, running) => {
 export const truckedFirstText = goods => `The trucks to Global Logistics take the ${andList(goods)} first: a ship loads what they leave at the shops.`;
 /** The Construction tab: the goods the trucks leave for this stage, and the yards that stand still meanwhile. */
 export const siteHoldText = (goods, yards) => `The trucks leave the ${andList(goods)} for this stage. Standing still until it has them: ${yards.join(', ')}. ${LET_RUN}`;
+/**
+ * The Construction tab, for the goods of this stage that a truck carries and of which enough is left at the shops
+ * (Company.siteSpare): the site takes what is left, and nothing stands still for them. A name that ends in one s names many
+ * ("bricks are", "glass is").
+ */
+export const siteSpareText = goods => { const one = goods.length === 1 && !/[^s]s$/.test(goods[0]); return `Enough ${andList(goods)} ${one ? 'is' : 'are'} left at the shops: the site takes ${one ? 'it' : 'them'}, and no truck waits.`; };
 /** The Port tab, when a good it waits for is made by a yard that stands still for the site (products: their names). */
 export const portHoldText = (products, goods) => {
   const what = andList(products);

@@ -214,6 +214,8 @@ export class Company {
     this.wall = () => Date.now();                                                   // the wall clock in milliseconds: a boost ends by it, game open or not
     this.heldSeason = () => null;                                                   // (itemId, 'YYYY-MM') => was the Season pass held for that month: true, false, null when nobody can tell yet (until the game says, setSeason), or 'forgotten' when nobody can tell any more
     this.seasonTime = () => ({ now: this.wall(), sure: false });                    // the season's clock: { now, sure } (sure: it is the server's), or null while its answer is on its way
+    this.siteFound = {};                                                            // good the stage asks for -> what was found of it at the shops (siteLook); not saved
+    this.siteClock = 0;                                                             // seconds the trucks have run since this game was loaded
     this.siteTurn = false;                                                          // a good a contract and the site both need: whose turn it was
     this.marketStep = null;                                                         // the price step the alerts were last checked at
     this.books = new Map();                        // yard id -> smoothed dollars per second, by BOOK_KEYS
@@ -1188,6 +1190,7 @@ export class Company {
    * input in the caller's world and returns false when it cannot (nothing to take, or no room).
    */
   runRoutes(dt, move) {
+    this.siteLook(dt);
     if (!this.mods.routes) return;
     for (const d of this.routeDefs) {
       if (!this.routes[d.id]) continue;
@@ -1231,10 +1234,37 @@ export class Company {
    */
   heldBy(d) {
     if (!this.routes[d.id]) return null;
-    if (this.siteWants(d.item) > 0) return 'site';
+    if (this.siteWants(d.item) > 0 && this.siteFound[d.item]?.waits) return 'site';
     return this.globalYards.includes(d.to) && this.refitWants(d.item) > 0 ? 'refit' : null;
   }
   holds(d) { return this.heldBy(d) !== null; }
+  /**
+   * What is left comes first (2 December 2026, the owner's word after Global Logistics was measured). A held truck
+   * stops the yard it goes to and every yard fed from that one, and since the island is fed from the Shipyard a stage
+   * that asked for bricks stopped nearly everything a company earns, for half of every build, while thirty bricks a
+   * minute were left at the shops with every truck running. So the site first takes what the trucks leave. When a
+   * stage begins to ask for a good, its trucks carry on for SITE.trySeconds while the goods that reach the shops are
+   * counted; if fewer than SITE.left a minute arrived, the trucks wait from then on for as long as the stage asks, as
+   * the rule of 20 November has it (with them waiting, how much would be left cannot be seen). Otherwise no truck
+   * waits, and the count is taken again every SITE.trySeconds: under SITE.leftLow a minute, they wait.
+   * What was found is kept per good while the site asks for it, through a change of stage, and forgotten when it stops
+   * asking (the stage has it, the player's switch, the build is finished). It is not saved: a game just loaded finds
+   * out anew, with its trucks carrying meanwhile. Run with the trucks (runRoutes), so the game and the simulators share it.
+   */
+  siteLook(dt) {
+    const now = (this.siteClock += dt), found = this.siteFound;
+    for (const item in found) if (!(this.siteWants(item) > 0)) delete found[item];
+    for (const [item] of this.siteStage()?.needs || []) {
+      if (!(this.siteWants(item) > 0)) continue;
+      const seen = this.records.goods[item] || 0, f = (found[item] ||= { waits: false, spare: false, since: now - dt, seen });
+      if (f.waits || now - f.since < SITE.trySeconds - 1e-6) continue;
+      const left = (seen - f.seen) / (now - f.since) * 60;
+      if (left < (f.spare ? SITE.leftLow : SITE.left)) Object.assign(f, { waits: true, spare: false });
+      else Object.assign(f, { spare: true, since: now, seen });
+    }
+  }
+  /** The goods of the running stage of which enough is left at the shops: the site takes them and no truck waits (siteLook). In the stage's order. */
+  siteSpare() { return this.siteNeeds().map(g => g.item).filter(item => this.siteWants(item) > 0 && this.siteFound[item]?.spare); }
   /** @returns why an owned route does not carry now, in the player's words, or null when it carries */
   routeHeld(d) {
     const why = this.heldBy(d), label = this.items[d.item].label;
@@ -1867,7 +1897,7 @@ export class Company {
     return need ? need[1] - (this.site.given[item] || 0) : 0;
   }
   /** The player's switch: off, every good is sold as usual and what the site has stays. */
-  setSiteOn(on) { this.site.on = !!on; }
+  setSiteOn(on) { this.site.on = !!on; if (!on) this.siteFound = {}; }   // switched on again, the site finds out anew what the trucks leave (siteLook)
   /** `n` of a good reach the site. Its value at the normal price is kept, for the least a finished build pays. */
   give(item, n) {
     this.site.given[item] = (this.site.given[item] || 0) + n;
@@ -1925,10 +1955,12 @@ export class Company {
   sitePace() {
     const goods = this.siteNeeds().map(g => {
       const perMinute = this.shopRate(g.item) * 60, flowing = perMinute >= SITE.none, left = g.need - g.have;
+      // the two minutes in which its trucks carry on and what reaches the shops is counted (siteLook)
+      const f = this.siteFound[g.item], looking = left > 0 && !!f && !f.waits && !f.spare && this.routeDefs.some(d => this.routes[d.id] && d.item === g.item);
       // A contract that needs the same good: a rush order takes all of them first, any other shares them one for one.
       const first = left > 0 ? Math.max(0, this.contractsShort(g.item)) : 0, share = !first ? null : this.rushNeeds(g.item) ? 'rush' : 'contract';
       const arrivals = left + (share === 'rush' ? first : Math.min(first, left));   // goods that must reach the shops before the site has its own
-      return { ...g, perMinute: flowing ? perMinute : 0, none: left > 0 && !flowing, first, share, seconds: left > 0 && flowing ? arrivals / (perMinute / 60) : null };
+      return { ...g, perMinute: flowing ? perMinute : 0, none: left > 0 && !flowing, looking, first, share, seconds: left > 0 && flowing ? arrivals / (perMinute / 60) : null };
     });
     const open = goods.filter(g => g.have < g.need);
     const seconds = !open.length || open.some(g => g.none) ? null : Math.max(...open.map(g => g.seconds));

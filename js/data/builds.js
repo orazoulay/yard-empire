@@ -45,6 +45,13 @@ export const SITE = {
   // Hub), whose trucks take all that is left of them, so they are on this list too: the same rule keeps them for a stage
   // that asks for them, and the same test measures them at the site.
   surplus: ['glass', 'gem', 'ring', 'brick', 'chair', 'car', 'bread', 'giftset'],
+  // What is left comes first (2 December 2026; Company.siteLook). With Global Logistics a held truck stops nearly
+  // everything a company earns, and of some goods plenty is left at the shops with every truck running (thirty bricks
+  // a minute in a finished company). So when a stage begins to ask for a good its trucks carry on for `trySeconds`,
+  // and wait after them only if fewer than `left` a minute of it reached the shops. A good that does not make its
+  // trucks wait is looked at again every `trySeconds`, and they wait once fewer than `leftLow` a minute are left.
+  // `left` is about the least a build was given of a good while every truck waited (24 a minute, above).
+  left: 20, leftLow: 15, trySeconds: 120,
   // The plot, east of the Department Store. The camera looks north, so ground south of a yard is behind it.
   plot: { minX: 92, maxX: 116, minZ: 99, maxZ: 123 },
   // The way in: an opening in the east fence of the Department Store (the fence stands at x) and one opposite it in the

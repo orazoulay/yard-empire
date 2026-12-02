@@ -7,7 +7,7 @@ import { AREAS } from '../data/areas.js';
 import { BUILDS } from '../data/builds.js';
 import { icon } from '../icons.js';
 import { saleLines, bankLines } from '../sim/store.js';
-import { siteHoldText, parkView, meterAt } from '../sim/hqview.js';
+import { siteHoldText, siteSpareText, parkView, meterAt } from '../sim/hqview.js';
 
 const ACTIVITY_ICON = { barbecue: 'barbecue', concert: 'concert', festival: 'star' };
 
@@ -67,22 +67,25 @@ export class HqBuild {
     const goods = pace.goods.map(g => h('div', { class: 'hq-site-good' },
       h('div', { class: 'hq-need' }, h('span', { text: cap(label(g.item)) }), bar(g.have / g.need, g.have >= g.need ? 'good' : ''), h('b', { text: `${fmt(g.have)} / ${fmt(g.need)}` })),
       // "No bricks reach", "No glass reaches": a name that ends in one s names many
-      h('div', { class: 'hq-sub', text: g.have >= g.need ? 'All here' : g.none ? `No ${label(g.item)} ${/[^s]s$/.test(label(g.item)) ? 'reach' : 'reaches'} the shops now`
+      h('div', { class: 'hq-sub', text: g.have >= g.need ? 'All here' : g.none && g.looking ? 'Seeing what the trucks leave: they carry on for two minutes' : g.none ? `No ${label(g.item)} ${/[^s]s$/.test(label(g.item)) ? 'reach' : 'reaches'} the shops now`
         : `${Math.round(g.perMinute)} a minute reach the shops` + (g.share === 'rush' ? ` · a rush order takes the next ${fmt(g.first)} first`
           : g.share === 'contract' ? ` · shared with a contract, one each, for the next ${fmt(2 * Math.min(g.first, g.need - g.have))}` : '') })));
     const time = pace.seconds != null ? `About ${Math.max(1, Math.ceil(pace.seconds / 60))} min at this pace`
-      : pace.goods.some(g => g.none) ? 'No time can be given: a good this stage needs does not reach a shop. Carry it to the shop yourself, or see the Advisor for where it goes.' : '';
+      : pace.goods.some(g => g.none && !g.looking) ? 'No time can be given: a good this stage needs does not reach a shop. Carry it to the shop yourself, or see the Advisor for where it goes.' : '';
     const stages = running.stages.map((st, i) => h('div', { class: 'hq-stage ' + (i < at ? 'done' : i === at ? 'now' : 'later') },
       h('h4', {}, i < at ? icon('check') : null, h('span', { text: st.name })),
       i === at ? null : h('div', { class: 'hq-sub', text: i < at ? 'Finished' : st.needs.map(needText).join(' and ') })));
     const sendable = c.siteSendable();
     // A running build comes first: the trucks wait for this stage's goods, and the yards they go to stand still (Company.siteHolds).
     // trucks: the company owns a route that carries a good some stage asks for, so a stage can hold a yard of it back
+    // What is left comes first (Company.siteLook): the goods of this stage that a truck of the company carries and that no truck waits for
+    const spare = c.siteSpare().filter(item => c.routeDefs.some(d => c.routes[d.id] && d.item === item));
     const holds = c.siteHolds(), trucks = c.routeDefs.some(d => c.routes[d.id] && BUILDS.some(b => b.stages.some(st => st.needs.some(n => n[0] === d.item))));
     return [
       this.parkSection(),
       section(running.name, note(`Stage ${at + 1} of ${running.stages.length}: ${running.stages[at].name}`),
         ...goods, time ? row('This stage', time) : null,
+        spare.length ? h('p', { class: 'hq-note hq-sale-line' }, icon('logistics'), h('span', { text: siteSpareText(spare.map(label)) })) : null,
         holds.routes.length ? h('p', { class: 'hq-note hq-sale-line warn' }, icon('clock'), h('span', { text: siteHoldText(holds.items.map(label), holds.yards.map(id => AREAS.find(a => a.id === id).name)) })) : null,
         h('div', { class: 'hq-actions wrap' },
           this.switch_('Deliveries to the site', 'site-on', c.site.on, () => { c.setSiteOn(!c.site.on); this.game.save(); this.render(); }),
