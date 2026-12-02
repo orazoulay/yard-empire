@@ -1,14 +1,18 @@
 // @ts-check
 // Pure processing-station logic: N inputs in, M outputs out, timed. Used for saws, workshops, ...
-// A recipe may name a second material (input2, inCount2): the machine then needs enough of both.
+// A recipe may name up to four materials (js/data/materials.js): the machine then needs enough of each.
+import { materialsOf } from '../data/materials.js';
 
 export class Processor {
   constructor(recipe, { inputCap = 12, outputCap = 24 } = {}) {
     this.recipe = recipe;         // { inCount, outCount, time }
     this.inputCap = inputCap;
     this.outputCap = outputCap;
-    this.inputs = 0;
-    this.inputs2 = 0;             // the second material, for recipes that have one
+    // The materials, and how many of each one batch takes. A recipe with no `input` (the tests' bare ones) has one
+    // material of no name: what addInput puts in.
+    this.list = materialsOf(recipe);
+    if (!this.list.length) this.list = [[recipe.input ?? null, recipe.inCount || 1]];
+    this.counts = this.list.map(() => 0);   // how many of each wait on its pad
     this.outputs = 0;
     this.progress = 0;            // 0..1 of the current batch
     this.busy = false;
@@ -22,42 +26,54 @@ export class Processor {
     this.gifted = 0;
   }
 
-  get inputFull() { return this.inputs >= this.inputCap; }
-  get inputFree() { return Math.max(0, this.inputCap - this.inputs); }
+  /** Which pad holds `item`: its index in the recipe's materials, or -1. */
+  slot(item) { return item == null ? -1 : this.list.findIndex(([m]) => m === item); }
+  /** How many materials the machine takes. */
+  get kinds() { return this.list.length; }
+  get two() { return this.list.length > 1; }
+  get inputs() { return this.counts[0]; }
+  set inputs(n) { this.counts[0] = n; }
+  get inputs2() { return this.counts[1] ?? 0; }
+  set inputs2(n) { if (this.list.length > 1) this.counts[1] = n; }
+  get inputs3() { return this.counts[2] ?? 0; }
+  set inputs3(n) { if (this.list.length > 2) this.counts[2] = n; }
+  get inputs4() { return this.counts[3] ?? 0; }
+  set inputs4(n) { if (this.list.length > 3) this.counts[3] = n; }
+  get inputFull() { return this.counts[0] >= this.inputCap; }
+  get inputFree() { return Math.max(0, this.inputCap - this.counts[0]); }
   get outputFull() { return this.outputs + this.recipe.outCount > this.outputCap; }
-  get two() { return !!this.recipe.input2; }
-  get input2Full() { return this.inputs2 >= this.inputCap; }
-  get inputFree2() { return this.two ? Math.max(0, this.inputCap - this.inputs2) : 0; }
-  get canStart() { return this.inputs >= this.recipe.inCount && (!this.two || this.inputs2 >= this.recipe.inCount2) && !this.outputFull; }
+  get input2Full() { return this.two && this.counts[1] >= this.inputCap; }
+  get inputFree2() { return this.two ? Math.max(0, this.inputCap - this.counts[1]) : 0; }
+  /** Every pad is full: what the machine's label calls FULL. */
+  get allFull() { return this.counts.every(n => n >= this.inputCap); }
+  get canStart() { return this.list.every(([, need], k) => this.counts[k] >= need) && !this.outputFull; }
   /** True if this machine ever takes `item`, full or not. */
-  uses(item) { return item != null && (item === this.recipe.input || item === this.recipe.input2); }
+  uses(item) { return this.slot(item) >= 0; }
   /** How many of `item` wait on the input pad; 0 when the machine does not use it. The feeder reads it (js/sim/jobs.js). */
-  holds(item) { return item === this.recipe.input ? this.inputs : this.two && item === this.recipe.input2 ? this.inputs2 : 0; }
+  holds(item) { const k = this.slot(item); return k < 0 ? 0 : this.counts[k]; }
   /** How many of `item` one batch takes. */
-  batchOf(item) { return item === this.recipe.input ? this.recipe.inCount : this.two && item === this.recipe.input2 ? this.recipe.inCount2 : 1; }
+  batchOf(item) { const k = this.slot(item); return k < 0 ? 1 : this.list[k][1]; }
   /** The materials, first one first. */
-  get materials() { return this.two ? [this.recipe.input, this.recipe.input2] : [this.recipe.input]; }
+  get materials() { return this.list.map(([m]) => m); }
   /** Free room for `item`; 0 when the machine does not use it. */
-  roomFor(item) { return item === this.recipe.input ? this.inputFree : item === this.recipe.input2 ? this.inputFree2 : 0; }
+  roomFor(item) { const k = this.slot(item); return k < 0 ? 0 : Math.max(0, this.inputCap - this.counts[k]); }
+  /** Free room on every input pad together: a pad filled past its cap by the player's hands counts as none. */
+  room() { return this.counts.reduce((n, c) => n + Math.max(0, this.inputCap - c), 0); }
   /** Put one `item` in. @param force even past the limit (the player may always empty their hands) */
   put(item, force = false) {
-    if (item === this.recipe.input) return this.addInput(force);
-    if (!this.two || item !== this.recipe.input2 || (this.input2Full && !force)) return false;
-    this.inputs2++;
+    const k = this.slot(item);
+    if (k < 0 || (this.counts[k] >= this.inputCap && !force)) return false;
+    this.counts[k]++;
     return true;
   }
   /** The material a batch is waiting for, or null when it has enough of everything. */
-  get missing() {
-    if (this.inputs < this.recipe.inCount) return this.recipe.input;
-    if (this.two && this.inputs2 < this.recipe.inCount2) return this.recipe.input2;
-    return null;
-  }
-  consume() { this.inputs -= this.recipe.inCount; if (this.two) this.inputs2 -= this.recipe.inCount2; }
+  get missing() { const k = this.list.findIndex(([, need], i) => this.counts[i] < need); return k < 0 ? null : this.list[k][0]; }
+  consume() { this.list.forEach(([, need], k) => { this.counts[k] -= need; }); }
 
-  /** @param force  put the item in even past the cap (the player may always empty their hands) */
+  /** Put one of the first material in. @param force  put the item in even past the cap (the player may always empty their hands) */
   addInput(force = false) {
     if (this.inputFull && !force) return false;
-    this.inputs++;
+    this.counts[0]++;
     return true;
   }
 

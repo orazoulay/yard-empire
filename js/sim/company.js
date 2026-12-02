@@ -14,6 +14,7 @@ import { UNCHECKED } from './sync.js';
 import { MAX_FLAGS, MAX_BOOSTS, seasonState, loadStore, storeJSON, storeMods, tickStore, useFlag, flagValue, itemDoing, bankAdd, bankCap, bankNow, seasonStep, seasonPoints, startEvent, timedFactor, rushing } from './store.js';
 import { readMotivation, stateOf, paceOf, wear, canRun, after, priceOf } from './motivation.js';
 import { fmt } from '../format.js';
+import { materialsOf } from '../data/materials.js';
 
 const num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 const BOOK_KEYS = ['sales', 'supplied', 'stocked', 'site', 'materials'];   // site: goods given to the building site, at the normal price
@@ -21,7 +22,8 @@ const PERIODS = ['daily', 'weekly', 'event'];   // the lists of goals a player c
 // The last five came with the records: market goods sold, how many of them from the warehouse at a good and at a top price, rush orders made and missed.
 const STAT_KEYS = ['income', 'costs', 'contracts', 'trucked', 'sold', 'byHand', 'projects', 'bestContract', 'dailySets', 'autoDelivered',
   'marketSold', 'marketGood', 'marketTop', 'rush', 'rushLate',
-  'exported', 'voyages', 'voyagesFar'];   // the last three came with the port: goods shipped, voyages home, and those to the farthest destination
+  'exported', 'voyages', 'voyagesFar',   // these three came with the port: goods shipped, voyages home, and those to the farthest destination
+  'worldboxes'];   // and this one with Global Logistics: world containers the World Hub made
 const SLOW_TICK = 0.5;   // seconds between the cheap housekeeping passes
 const CLIENT_NAMES = new Set(CONTRACTS.kinds.flatMap(k => k.clients));   // the only names the client book keeps, so it cannot grow
 const CLIENT_MAX = 9999;
@@ -116,7 +118,7 @@ export class Company {
     }
     // Goods that reach a shop in a finished company, which is where the building site takes them: every product
     // no machine uses, and the few of which a surplus is made (js/data/builds.js).
-    const used = new Set(Object.values(recipes).flatMap(r => [r.input, r.input2]).filter(Boolean));
+    const used = new Set(Object.values(recipes).flatMap(r => materialsOf(r).map(([m]) => m)));
     this.siteGoods = new Set([...Object.values(recipes).map(r => r.output).filter(item => !used.has(item)), ...SITE.surplus]);
     // Goods made in a location with a market are traded there: what they sell for moves (js/sim/market.js).
     const trading = new Set(LOCATIONS.filter(l => l.market).map(l => l.id));
@@ -124,6 +126,7 @@ export class Company {
     const marketGoods = this.marketYards.map(id => recipes[this.yardRecipe[id]]?.output).filter(Boolean);
     this.metroYards = areas.filter(a => a.location === 'metropolis').map(a => a.id);   // the ninth rank asks for these, fully built
     this.regionYards = areas.filter(a => a.location === 'region').map(a => a.id);
+    this.globalYards = areas.filter(a => a.location === 'global').map(a => a.id);   // Global Logistics, the first part of stage 5
     // Goods made where ships load: they can go overseas (js/sim/port.js).
     const exporting = new Set(PORT.locations);
     const exportGoods = areas.filter(a => exporting.has(a.location)).map(a => recipes[this.yardRecipe[a.id]]?.output).filter(Boolean);
@@ -131,7 +134,7 @@ export class Company {
     this.routeDefs = [];
     for (const a of areas) {
       const r = recipes[this.yardRecipe[a.id]];
-      for (const item of r ? [r.input, r.input2] : []) {   // one route per material that another yard makes
+      for (const [item] of r ? materialsOf(r) : []) {   // one route per material that another yard makes
         const from = item && this.maker[item];
         if (!from || from === a.id) continue;
         const hire = a.upgrades.find(u => u.effect.type === 'worker');
@@ -376,6 +379,7 @@ export class Company {
       case 'peak': return this.records.peakMinute;
       case 'rush': return this.stats.rush;
       case 'exported': return this.stats.exported;
+      case 'worldboxes': return this.stats.worldboxes;
       default: return 0;
     }
   }
@@ -770,7 +774,8 @@ export class Company {
   batch(areaId, recipeId, n = 1) {
     if (!this.founded) return;
     const r = this.recipes[recipeId];
-    for (const [item, count] of r ? [[r.input, r.inCount], [r.input2, r.inCount2]] : []) {
+    if (r?.output === 'worldbox') this.stats.worldboxes += n;   // the World Hub's: a milestone and an achievement count them
+    for (const [item, count] of r ? materialsOf(r) : []) {
       const from = item && this.maker[item];
       if (!from || from === areaId) continue;
       const value = this.econ.price(item) * count * n;
@@ -1168,8 +1173,8 @@ export class Company {
     let lock = null;
     if (!this.mods.routes) lock = 'Research Trucking first';
     else if (!this.econ.areaOpen(def.from) || !this.econ.areaOpen(def.to)) lock = 'Open both yards first';
-    // held: why an owned route stands still for the building site (routeHeld), or null
-    return { owned: !!this.routes[def.id], lock, affordable: this.econ.cash >= def.cost, perMinute: (this.trips.get(def.id)?.rate || 0) * 60, held: this.routeHeld(def) };
+    // held: why an owned route stands still (routeHeld), or null; heldBy: for the building site ('site') or a running refit ('refit')
+    return { owned: !!this.routes[def.id], lock, affordable: this.econ.cash >= def.cost, perMinute: (this.trips.get(def.id)?.rate || 0) * 60, held: this.routeHeld(def), heldBy: this.heldBy(def) };
   }
   buyRoute(id) {
     const def = this.routeDefs.find(d => d.id === id);
@@ -1214,10 +1219,27 @@ export class Company {
    * truck that waits never stops the stage it waits for. The rule reads the site's own state (saved already), so
    * nothing is saved for it, and the game and the simulators share it because both run their trucks through runRoutes().
    * holds(d) is the rule; routeHeld(d) says it for the screen.
+   *
+   * Stage 5 gets what is left (26 November 2026). Global Logistics is made of the goods the earlier yards have to spare
+   * at the shops, and the shops are also where a refit takes its ship parts (sale()). A truck takes a good before it
+   * reaches a shop: with the route from the Shipyard to the Container Works owned no ship part reached one, in any
+   * company measured, and a refit that was paid for would have waited for good. So a truck into a yard of stage 5 also
+   * leaves a good while the running refit asks for it. A good marked for export stops no truck: a ship loads what is
+   * left at the shops, as it did before stage 5 (the Aircraft Factory's truck takes processors a ship would load), and
+   * what stage 5 makes of a good is worth several times a voyage's premium on it (truckedFirst() is for the Port's line).
+   * heldBy(d) says what holds a route: 'site', 'refit', or null when it carries.
    */
-  holds(d) { return !!this.routes[d.id] && this.siteWants(d.item) > 0; }
+  heldBy(d) {
+    if (!this.routes[d.id]) return null;
+    if (this.siteWants(d.item) > 0) return 'site';
+    return this.globalYards.includes(d.to) && this.refitWants(d.item) > 0 ? 'refit' : null;
+  }
+  holds(d) { return this.heldBy(d) !== null; }
   /** @returns why an owned route does not carry now, in the player's words, or null when it carries */
-  routeHeld(d) { return this.holds(d) ? `Waiting: the building site needs ${this.items[d.item].label}` : null; }
+  routeHeld(d) {
+    const why = this.heldBy(d), label = this.items[d.item].label;
+    return why === 'site' ? `Waiting: the building site needs ${label}` : why === 'refit' ? `Waiting: the ship's refit needs ${label}` : null;
+  }
   /**
    * What the rule holds back now, for the screens: the routes that stand, the goods of the stage they wait for (in the
    * stage's order), and the yards that stand still for it, in the order of the yards: those the held routes go into,
@@ -1227,7 +1249,7 @@ export class Company {
    * because: per yard that stands still, the held goods that stop it (its own held routes', or those of the yard it is fed from).
    */
   siteHolds() {
-    const routes = this.routeDefs.filter(d => this.holds(d)), order = this.siteNeeds().map(g => g.item);
+    const routes = this.routeDefs.filter(d => this.heldBy(d) === 'site'), order = this.siteNeeds().map(g => g.item);
     const because = new Map();
     for (const d of routes) because.set(d.to, new Set([...(because.get(d.to) || []), d.item]));
     for (let grew = true; grew;) {
@@ -1244,7 +1266,37 @@ export class Company {
       because: Object.fromEntries(yards.map(a => [a.id, inOrder(because.get(a.id))])) };
   }
   /** A machine of yard `areaId` waits for `item` because the building site comes first: its route into the yard is held. */
-  heldForSite(areaId, item) { return this.routeDefs.some(d => d.to === areaId && d.item === item && this.holds(d)); }
+  heldForSite(areaId, item) { return this.heldFor(areaId, item) === 'site'; }
+  /** Why the route that brings `item` into yard `areaId` stands still ('site', 'refit'), or null: for the machine's label. */
+  heldFor(areaId, item) { const d = this.routeDefs.find(x => x.to === areaId && x.item === item); return d ? this.heldBy(d) : null; }
+  /**
+   * The yards of stage 5 that stand still because a running refit comes first, for the Advisor, in the order of the
+   * yards: those a held route goes into, and those fed from one of them over a route the company owns (the Rail
+   * Terminal, the Air Cargo Hub and the World Hub take the Container Works' containers), as in siteHolds().
+   */
+  refitHolds() { return this.fedFrom(this.routeDefs.filter(d => this.heldBy(d) === 'refit').map(d => d.to)); }
+  /**
+   * The yards that stand still while a refit is built, whether one runs or not: those the owned trucks into stage 5
+   * bring ship parts to, and those fed from them. For the refits' cards, which say so before a refit is paid for.
+   */
+  refitStops() { return this.fedFrom(this.routeDefs.filter(d => this.routes[d.id] && this.globalYards.includes(d.to) && d.item === PORT.part).map(d => d.to)); }
+  /** `yards` and every yard fed from one of them over a route the company owns, in the order of the yards. */
+  fedFrom(yards) {
+    const still = new Set(yards);
+    for (let grew = still.size > 0; grew;) {
+      grew = false;
+      for (const d of this.routeDefs) if (this.routes[d.id] && still.has(d.from) && !still.has(d.to)) { still.add(d.to); grew = true; }
+    }
+    return this.areas.filter(a => still.has(a.id)).map(a => a.id);
+  }
+  /**
+   * The goods marked for export that an owned truck into stage 5 takes before they reach a shop, in the order of the
+   * Port's goods: a ship loads what those trucks leave, and the Port tab says so.
+   */
+  truckedFirst() {
+    const taken = new Set(this.routeDefs.filter(d => this.routes[d.id] && this.globalYards.includes(d.to)).map(d => d.item));
+    return this.port.goods.filter(item => this.port.marks[item] && taken.has(item));
+  }
 
   // --- reports (dollars per second) ------------------------------------------------------
   invested() { return this.spent + Object.values(this.econ.paid).reduce((a, b) => a + num(b), 0); }
@@ -1668,6 +1720,9 @@ export class Company {
       case 'metroBuilt': return this.built(this.metroYards);
       case 'regionOpen': return this.regionYards.filter(id => this.econ.areaOpen(id)).length;
       case 'regionBuilt': return this.built(this.regionYards);
+      case 'globalOpen': return this.globalYards.filter(id => this.econ.areaOpen(id)).length;
+      case 'globalBuilt': return this.built(this.globalYards);
+      case 'worldboxes': return this.stats.worldboxes;
       case 'voyages': return this.stats.voyages;
       case 'voyagesFar': return this.stats.voyagesFar;
       case 'ships': return this.port.ships.length;
@@ -1938,8 +1993,9 @@ export class Company {
    * machines did in the last minute, and which of the usual remedies are still open to the player.
    * @param watched { starved, blocked, missing, seconds } from a YardWatch, or nothing while it has not been watched yet
    * @param holds   Company.siteHolds(), worked out once for a screen that asks about every yard
+   * @param refit   Company.refitHolds(), the same
    */
-  yardFacts(id, watched = null, holds = this.siteHolds()) {
+  yardFacts(id, watched = null, holds = this.siteHolds(), refit = this.refitHolds()) {
     const area = this.areas.find(a => a.id === id), r = this.yardReport(id), w = watched || { starved: 0, blocked: 0, missing: null, seconds: 0 };
     const open = d => !this.routes[d.id] && !this.routeState(d).lock;
     const routeIn = w.missing ? this.routeDefs.find(d => d.to === id && d.item === w.missing) || null : null;
@@ -1954,6 +2010,8 @@ export class Company {
         grows: this.areas.find(a => a.id === routeIn.from).upgrades.some(u => !this.econ.has(u.id)) },
       // the yard stands still because a running build comes first (routeHeld): the goods of the stage the trucks leave for it, or null
       siteHold: holds.because[id] ? holds.because[id].map(item => this.items[item].label) : null,
+      // a yard of stage 5 stands still because a running refit comes first (heldBy): its trucks leave the ship parts
+      refitHold: refit.includes(id),
       routeOut: this.routeDefs.some(d => d.from === id && open(d)),
       canHire: area.upgrades.some(u => u.effect.type === 'worker' && !this.econ.has(u.id)),
       payroll: can('payroll'), efficient: can('efficient'), training: can('training'),

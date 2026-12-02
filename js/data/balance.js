@@ -27,7 +27,11 @@ export const PRICES = {
   "giftset": 300000000,
   "shippart": 180000000,
   "chip": 340000000,
-  "aircraft": 1500000000
+  "aircraft": 1500000000,
+  "container": 550000000,
+  "wagon": 4400000000,
+  "airfreight": 14000000000,
+  "worldbox": 36000000000
 };
 
 export const COSTS = {
@@ -197,5 +201,33 @@ export const COSTS = {
   "aircraft:speed": 100000000000,
   "aircraft:proc2": 130000000000,
   "aircraft:worker2": 150000000000,
-  "aircraft:perk": 170000000000
+  "aircraft:perk": 170000000000,
+  "gate:aircraft": 300000000000,
+  "boxworks:proc1": 110000000000,
+  "boxworks:worker1": 230000000000,
+  "boxworks:speed": 260000000000,
+  "boxworks:proc2": 290000000000,
+  "boxworks:worker2": 340000000000,
+  "boxworks:perk": 400000000000,
+  "gate:boxworks": 690000000000,
+  "rail:proc1": 240000000000,
+  "rail:worker1": 460000000000,
+  "rail:speed": 550000000000,
+  "rail:proc2": 610000000000,
+  "rail:worker2": 680000000000,
+  "rail:perk": 760000000000,
+  "gate:rail": 1400000000000,
+  "aircargo:proc1": 630000000000,
+  "aircargo:worker1": 1000000000000,
+  "aircargo:speed": 1200000000000,
+  "aircargo:proc2": 1400000000000,
+  "aircargo:worker2": 1600000000000,
+  "aircargo:perk": 1800000000000,
+  "gate:aircargo": 3400000000000,
+  "worldhub:proc1": 1500000000000,
+  "worldhub:worker1": 1700000000000,
+  "worldhub:speed": 3200000000000,
+  "worldhub:proc2": 3600000000000,
+  "worldhub:worker2": 4000000000000,
+  "worldhub:perk": 4500000000000
 };

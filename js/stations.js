@@ -11,7 +11,7 @@ import { plotTag, waitLabel } from './ui-logic.js';
 import { lookOf, SKINS, SHOP_BODY } from './data/looks.js';
 import { icon, EFFECT_ICON } from './icons.js';
 import { TUNING } from './data/tuning.js';
-import { machineTraits } from './sim/yard.js';
+import { machineTraits, pilesOf } from './sim/yard.js';
 import { addLightPool } from './scenery.js';
 import { buildMachine } from './gfx/machines.js';
 import { productShape } from './gfx/products.js';
@@ -219,16 +219,22 @@ export class ProcessorStation extends Station {
     this.zones = [this.input, this.output];
     const inPad = dashedPad(2.4, 2.0); inPad.position.set(-2.4, 0.56, 2.1); this.group.add(inPad);
     const outPad = dashedPad(OUT_PAD.w, OUT_PAD.d); outPad.position.set(2.4, 0.56, 2.1); this.group.add(outPad);
-    // A machine with two materials shows two smaller piles on its input pad.
-    // Every stack stands on a pallet, on the belt.
-    const two = !!this.recipe.input2;
-    const onPallet = (stack, px, wide) => { stack.group.position.set(px, PALLET_Y + addPallet(game.scene, x + px, PALLET_Y, z + 2.1, wide, wide < 1.2 ? 1.3 : 1.5) + 0.005, 2.1); return stack; };
-    this.inStack = onPallet(new Stack(this.group, { spread: two ? 0.5 : 0.95, from: PAD_FROM }), two ? -2.95 : -2.4, two ? 1.04 : 1.5);
-    this.inStack2 = two ? onPallet(new Stack(this.group, { spread: 0.5, from: PAD_FROM }), -1.85, 1.04) : null;
+    // A machine shows one pile for each of its materials on its input pad: one wide pile, two smaller ones, or up to
+    // four narrow ones (pilesOf, js/sim/yard.js). Every stack stands on a pallet, on the belt.
+    // A pallet narrower than a metre is one of three or four: the stack is told its size, lays its goods along it and
+    // draws them to fit (narrowSlot, js/items3d.js), so that each pile stays on its own pallet.
+    const onPallet = (stack, px, wide) => {
+      const deep = wide < 1.2 ? 1.3 : 1.5;
+      stack.group.position.set(px, PALLET_Y + addPallet(game.scene, x + px, PALLET_Y, z + 2.1, wide, deep) + 0.005, 2.1);
+      if (wide < 1) stack.narrow = { wide, deep };
+      return stack;
+    };
+    this.inStacks = pilesOf(this.sim.kinds).map(p => onPallet(new Stack(this.group, { spread: p.spread, from: PAD_FROM }), p.x, p.wide));
+    this.inStack = this.inStacks[0]; this.inStack2 = this.inStacks[1] || null;   // the first two, by the names they always had
     this.outStack = onPallet(new Stack(this.group, { spread: 0.95, from: OUT_FROM, pad: OUT_PAD }), 2.4, OUT_PAD.pallet);
     this.outStack.lift = this.outStack.group.position.y - PALLET_Y;   // how high the pallet holds the pile above the belt
     addLightPool(game.scene, x, z + 2.6, 9);   // after dark every machine stands in light of its own, so one can be told from the next
-    moving(this.machine, this.lamp, this.belt, this.inStack.group, this.inStack2?.group, this.outStack.group);   // the belt's frame stays a part of its own: its surface is swapped by a skin
+    moving(this.machine, this.lamp, this.belt, ...this.inStacks.map(s => s.group), this.outStack.group);   // the belt's frame stays a part of its own: its surface is swapped by a skin
     bake(this.machine); bake(this.group);   // the machine shakes as one, apart from its belt, pads and lamp
     this.statusLabel = game.labels.add('machine', '', () => ({ x: x - 2.4, y: 1.5, z: z + 2.2 }));
     // the name floats just over the machine's highest part (models differ in height), toward its back, clear of the belt
@@ -279,15 +285,14 @@ export class ProcessorStation extends Station {
     const back = this.show(game.seen(this.x, this.z + 1, 8.5)) && this.seen;
     if (!this.seen) return;
     this.work(dt, game);
-    this.inStack.set(this.recipe.input, this.sim.inputs, back); this.inStack.animate(dt);
-    if (this.inStack2) { this.inStack2.set(this.recipe.input2, this.sim.inputs2, back); this.inStack2.animate(dt); }
+    this.inStacks.forEach((s, k) => { s.set(this.sim.materials[k], this.sim.counts[k], back); s.animate(dt); });
     this.outStack.room(Math.max(this.sim.outputCap, this.sim.outputs)); this.outStack.set(this.recipe.output, this.sim.outputs, back); this.outStack.animate(dt);   // the Mechanic's bigger pad shows, and so does all that stands on it
     // City machines get their materials from far away, so they say which one they are waiting for:
     // at once when they already hold the other one, otherwise after standing still for a while.
-    const holdsOne = this.inStack2 && this.sim.inputs + this.sim.inputs2 > 0;
-    // A machine whose material the trucks leave for the building site says so (Company.heldForSite): "CHAIRS GO TO THE SITE".
+    const holdsOne = this.sim.kinds > 1 && this.sim.counts.some(n => n > 0);
+    // A machine whose material the trucks leave for the building site or a running refit says so (Company.heldFor): "CHAIRS GO TO THE SITE".
     const waiting = this.inCity && !this.sim.busy && (holdsOne || this.idle > 6) ? this.sim.missing : null;
-    const status = waiting ? waitLabel(ITEMS[waiting].label, game.company.heldForSite(this.area, waiting)) : this.sim.inputFull && (!this.inStack2 || this.sim.input2Full) ? 'FULL' : '';
+    const status = waiting ? waitLabel(ITEMS[waiting].label, game.company.heldFor(this.area, waiting)) : this.sim.allFull ? 'FULL' : '';
     if (status !== this.status) { this.status = status; this.statusLabel.el.textContent = status; }
   }
   /** What shows that the machine is running: it runs up and down, hums, moves its belt, throws dust, and thumps on a batch. */

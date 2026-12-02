@@ -3,18 +3,22 @@
 import { fmt, money } from './format.js';
 import { shareText } from './sim/offline.js';
 import { FINANCE } from './data/company.js';
+import { materialsOf } from './data/materials.js';
 
 export const cap = text => (text ? text[0].toUpperCase() + text.slice(1) : '');
 
 // --- a machine's label -------------------------------------------------------------------------------
 /**
  * What a machine of the city, the Metropolis or the region says when it waits for a material: "NEEDS CHAIRS", or, when
- * the trucks leave that material for the building site's running stage (Company.heldForSite), "CHAIRS GO TO THE SITE".
+ * the trucks leave that material for the building site's running stage (Company.heldFor), "CHAIRS GO TO THE SITE"; in
+ * stage 5 also, for a running refit, "SHIP PARTS GO TO THE REFIT".
  * @param label  the material's name as the items have it ('chairs', 'glass')
+ * @param to     where the trucks leave it for: 'site' (or true) or 'refit'; anything else: nowhere, it is only missing
  */
-export function waitLabel(label, toSite = false) {
-  const name = label.toUpperCase();
-  return toSite ? `${name} ${/[^S]S$/.test(name) ? 'GO' : 'GOES'} TO THE SITE` : 'NEEDS ' + name;
+export function waitLabel(label, to = null) {
+  const name = label.toUpperCase(), where = to === true ? 'site' : to;
+  if (where !== 'site' && where !== 'refit') return 'NEEDS ' + name;
+  return `${name} ${/[^S]S$/.test(name) ? 'GO' : 'GOES'} TO THE ${where.toUpperCase()}`;
 }
 
 // --- the loading screen ----------------------------------------------------------------------------
@@ -168,7 +172,8 @@ export function cardPlot({ pay = null, here = null, plots = [] }) {
 /** "chairs from planks", "steel from iron bars and power cells": what a recipe makes, for a yard that is not open yet. */
 export function makesText(recipe, items) {
   if (!recipe) return '';
-  const from = [recipe.input, recipe.input2].filter(Boolean).map(i => items[i].label).join(' and ');
+  const names = materialsOf(recipe).map(([m]) => items[m].label);
+  const from = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
   return `makes ${items[recipe.output].label} from ${from}`;
 }
 /**
@@ -205,9 +210,9 @@ export function yardRows({ areas, econ, here, place, items, recipes }) {
     return row;
   });
 }
-/** What waits in a machine and what lies ready, for its label: "In 3 · Out 2", or "In 3 + 1 · Out 2" with two materials. */
+/** What waits in a machine and what lies ready, for its label: "In 3 · Out 2", or "In 3 + 1 · Out 2" with two materials (a number for each). */
 export function machineCounts(sim) {
-  const waiting = sim.two ? `${sim.inputs} + ${sim.inputs2}` : String(sim.inputs);
+  const waiting = !sim.two ? String(sim.inputs) : (sim.counts || [sim.inputs, sim.inputs2]).join(' + ');
   return `In ${waiting} · Out ${sim.outputs}`;
 }
 /** The carry bubble: what is carried, how many, and how full the hands are (0 to 1). */

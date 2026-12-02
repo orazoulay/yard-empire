@@ -1115,6 +1115,7 @@ button.hq-chip.travel:hover { background: var(--raised); }
 .hq-card.place .bar { flex: none; }
 .hq-card.place.here { border-color: rgba(76, 195, 138, .4); }
 .hq-needs { margin: 0; padding-left: 18px; font-size: var(--t-sm); color: var(--p-ink2); line-height: 1.55; }
+.hq-needs li.met { color: var(--p-up); }   /* a requirement of a location that is done (js/hq/build.js, expansion) */
 .hq-card.legacy { border-color: var(--ink); }
 .hq-card.legacy h4 .icon { color: var(--p-gold-ink); }
 .hq-card.legacy .hq-row { align-items: flex-start; }

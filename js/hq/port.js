@@ -6,7 +6,7 @@ import { h, money, withAmount, amount, bar, cap, chip, section, note } from './k
 import { icon } from '../icons.js';
 import { fmt } from '../format.js';
 import { clockText } from '../sim/company.js';
-import { portHoldText } from '../sim/hqview.js';
+import { portHoldText, truckedFirstText, refitStopsText } from '../sim/hqview.js';
 
 const pct = share => `+${Math.round(share * 100)}%`;
 
@@ -17,6 +17,7 @@ export class HqPort {
     const goods = r.goods.filter(g => g.open);
     return [
       this.portHold(r),
+      this.truckedFirst(),
       this.portSteps(r.steps),
       section(two ? 'Your ships' : 'Your ship', ...(r.ships.length ? r.ships.map(s => this.shipCard(s, r.routes, two))
         : [note('Buy the cargo ship at the Port. It lies at the quay and carries your goods overseas, for more than the shops pay.')]),
@@ -41,6 +42,25 @@ export class HqPort {
     if (!stopped.length) return null;
     return h('p', { class: 'hq-note hq-sale-line warn' }, icon('clock'),
       h('span', { text: portHoldText(stopped.map(item => c.items[item].label), holds.items.map(item => c.items[item].label)) }));
+  }
+  /**
+   * One line while a good marked for export is one the trucks into Global Logistics take before it reaches a shop
+   * (Company.truckedFirst): a ship loads what they leave, and a player who marked aircraft should know why few arrive.
+   */
+  truckedFirst() {
+    const goods = this.company.truckedFirst();
+    return goods.length ? h('p', { class: 'hq-note hq-sale-line' }, icon('logistics'), h('span', { text: truckedFirstText(goods.map(item => this.company.items[item].label)) })) : null;
+  }
+  /**
+   * What a refit stops, while a refit can still be started or one runs: the yards of stage 5 whose trucks leave the ship
+   * parts for it (Company.refitStops). Said before the player pays: those yards earn most of what such a company earns.
+   */
+  refitStops(r) {
+    const c = this.company, open = r.refits.some(x => x.state === 'ready' || x.state === 'running' || x.state === 'later');
+    const yards = open ? c.refitStops() : [];
+    if (!yards.length) return null;
+    return h('p', { class: 'hq-note hq-sale-line warn' }, icon('clock'),
+      h('span', { text: refitStopsText(yards.map(id => c.areas.find(a => a.id === id).name), !!c.port.refit.at) }));
   }
   /** The three steps of a first voyage, as the Overview's first steps: a track of three and the next one. Gone once all are done. */
   portSteps(steps) {
@@ -110,6 +130,7 @@ export class HqPort {
         : state === 'running' ? h('div', { class: 'hq-need' }, h('span', { text: 'Ship parts' }), bar(given / refit.parts), h('b', { text: `${fmt(given)} of ${fmt(refit.parts)} ship parts` }))
           : state === 'ready' ? this.button_(`Start: ${money(cost)}`, 'refit-' + refit.id, () => this.act('refit', () => c.startRefit(refit.id)), { cls: 'primary', disabled: !afford, exact: cost })
             : chip('After the refit that is running', '', 'lock'))),
-    note('A refit is paid when it starts. Then it takes the ship parts that reach the Shipyard\'s shop, after a contract and before a ship\'s hold.')];
+    note('A refit is paid when it starts. Then it takes the ship parts that reach the Shipyard\'s shop, after a contract and before a ship\'s hold.'),
+    this.refitStops(r)];
   }
 }

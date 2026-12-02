@@ -84,6 +84,21 @@ function footOf(type) {
   return feet.get(type);
 }
 
+/**
+ * Where item number `i` lies on a narrow pallet, one of the three or four on a machine's pad (pilesOf, js/sim/yard.js):
+ * every layer alike, two goods one behind the other along the pallet, each turned to lie along it. A good too long for
+ * two to fit on the pallet's length, or too wide for its width, is drawn smaller by as much as it takes, so that each
+ * pile stays on its own pallet and the one beside it can be seen.
+ * @param foot    the good's size seen from above, { x, z }
+ * @param pallet  { wide, deep }
+ * @returns {{ x, y, z, turn, scale }}
+ */
+export function narrowSlot(i, step, foot, pallet) {
+  const long = Math.max(foot.x, foot.z), short = Math.min(foot.x, foot.z), layer = Math.floor(i / 2);
+  const scale = Math.min(1, (pallet.deep - 0.04) / (2 * long + 0.03), (pallet.wide - 0.06) / short);
+  return { x: 0, y: layer * step * scale, z: (i % 2 ? 0.5 : -0.5) * (long * scale + 0.03), turn: (foot.x >= foot.z ? Math.PI / 2 : 0) + (layer % 2 ? 0.04 : -0.04), scale };
+}
+
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
 
 /**
@@ -98,11 +113,12 @@ export class Stack {
    * @param from  where a new item comes from, in the stack's own space ({ x, y, z }); without it items pop up in place
    * @param pad   on a machine's output pad: its size and its pallet's ({ w, d, pallet }), so that goods beyond a full pile
    *              stand beside it (js/sim/yard.js, padColumns); `lift` is then how high the pallet holds the pile
+   * @param narrow  on a narrow pallet, one of three or four on a pad: its size ({ wide, deep }); the goods lie along it (narrowSlot)
    */
-  constructor(parent, { spread = 0, maxVisible = 24, from = null, pad = null } = {}) {
+  constructor(parent, { spread = 0, maxVisible = 24, from = null, pad = null, narrow = null } = {}) {
     this.group = new THREE.Group(); parent.add(this.group);
     this.mesh = null; this.slots = []; this.type = null; this.spread = spread; this.maxVisible = maxVisible;
-    this.pad = pad; this.lay = null; this.lift = 0;
+    this.pad = pad; this.lay = null; this.lift = 0; this.narrow = narrow;
     this.from = from; this.clock = 0;
     this.leanX = 0; this.leanZ = 0;
     this.settled = true;   // nothing is arriving: animate() has nothing to move unless the stack leans
@@ -149,7 +165,10 @@ export class Stack {
     while (this.slots.length < count) {
       const i = this.slots.length;
       let slot;
-      if (this.spread) {   // on a pad: two to a layer, every other layer turned a quarter
+      if (this.narrow) {   // on a narrow pallet: two to a layer along it, shrunk if they must be
+        slot = narrowSlot(i, step, footOf(type), this.narrow);
+        slot.y += base * slot.scale;
+      } else if (this.spread) {   // on a pad: two to a layer, every other layer turned a quarter
         slot = this.lay ? padSlotOn(i, step, this.spread, this.lay) : padSlot(i, step, this.spread);
         slot.y += base - (slot.low ? this.lift : 0);   // a column off the pallet stands on the belt
       } else {             // in the hands: one tower
@@ -176,7 +195,7 @@ export class Stack {
     const h = slot.y * (1 + 0.15 * slot.y);   // the lean grows faster than the height: a curve, not a straight tilt
     _p.set(x + this.leanX * h, y, z + this.leanZ * h);
     _q.setFromEuler(_e.set(this.leanZ * 0.5, slot.turn, -this.leanX * 0.5));
-    this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(scale)));
+    this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(scale * (slot.scale ?? 1))));
   }
   /** Once a frame: move the items that are still arriving, and lean the stack. */
   animate(dt) {

@@ -45,6 +45,7 @@ export const MEASURES = {
   peak: { name: 'earned in one minute', money: true },
   rush: { name: 'rush orders delivered in time', one: 'rush order delivered in time' },
   exported: { name: 'goods exported' },
+  worldboxes: { name: 'world containers made', one: 'world container made' },
 };
 /** "5 contracts delivered", "$1M earned in total": a milestone in words. `fmt` formats the number. */
 export const milestoneText = (m, fmt) => {
@@ -53,12 +54,12 @@ export const milestoneText = (m, fmt) => {
 };
 const steps = (measure, pairs) => pairs.map(([at, xp]) => ({ id: `${measure}:${at}`, measure, at, xp }));
 export const MILESTONES = [
-  ...steps('yards', [[2, 100], [3, 60], [4, 80], [6, 150], [8, 250], [10, 400], [12, 600], [14, 900], [16, 1500], [18, 2000], [20, 3000], [22, 4000], [24, 5000]]),
+  ...steps('yards', [[2, 100], [3, 60], [4, 80], [6, 150], [8, 250], [10, 400], [12, 600], [14, 900], [16, 1500], [18, 2000], [20, 3000], [22, 4000], [24, 5000], [26, 6000], [28, 7000]]),
   ...steps('workers', [[4, 50], [12, 150], [24, 400], [32, 700], [40, 1000]]),
   ...steps('income', [[1e5, 60], [1e6, 120], [1e7, 250], [1e8, 500], [1e9, 1000], [1e10, 2000], [1e11, 4000], [1e12, 8000]]),
   ...steps('contracts', [[1, 40], [5, 100], [15, 250], [40, 500], [100, 1000], [250, 2000], [500, 4000]]),
   ...steps('research', [[1, 40], [5, 200], [13, 600], [23, 1500]]),
-  ...steps('routes', [[1, 60], [4, 200], [11, 800], [19, 1200], [25, 1500]]),
+  ...steps('routes', [[1, 60], [4, 200], [11, 800], [19, 1200], [25, 1500], [35, 1800]]),
   // The newer content. Experience is in line with the steps above: a first step is worth 60 to 150, and the last
   // of a ladder, which takes days of play, 800 to 1,000. 6,610 in all, a sixth of what the older milestones give.
   ...steps('market', [[1000, 150], [10000, 400], [100000, 1000]]),      // a finished Automobile Factory sends about 1,800 cars an hour to its shop
@@ -67,6 +68,7 @@ export const MILESTONES = [
   ...steps('peak', [[1e6, 100], [1e8, 300], [1e10, 800]]),              // the most earned in one minute of play
   ...steps('rush', [[1, 60], [10, 250], [50, 800]]),
   ...steps('exported', [[1000, 150], [10000, 400], [100000, 1000]]),    // a full hold of 600 is a voyage: 100,000 goods are a few days of sailing
+  ...steps('worldboxes', [[100, 150], [1000, 400], [10000, 1000]]),     // the World Hub of stage 5: one world container holds a good of every place
 ];
 
 export const WAREHOUSE = { capacity: 60 };   // of each item, before research
@@ -288,10 +290,11 @@ export const LOCATIONS = [
   { id: 'region', name: 'International Industrial Region', stage: 4, playable: true, icon: '🚢',
     pitch: 'A port on the coast. Your ship carries finished goods overseas and comes back with more than the shops pay. Its shipyard, its processors and its aircraft are made of what your other yards can spare.',
     opens: 'Finish the Department Store and reach the rank Industrial Tycoon, then pay for the road at its gate.' },
-  { id: 'global', name: 'Global Business Empire', stage: 5, icon: '🌍', rank: 7,
-    pitch: 'Companies on every continent, and the industries of the future.',
-    industries: ['Space Industry', 'Global Logistics', 'Research Institutes'],
-    needs: ['Build up the International Region', 'Reach the rank Global Business Empire'] },
+  { id: 'global', name: 'Global Business Empire', stage: 5, playable: true, icon: '🌍', rank: 7,
+    pitch: 'Across the strait, the world\'s goods meet. Containers, freight wagons and air freight carry what your other yards make, and the World Hub fills a container with goods of Lumber Town, the Metropolis and the region.',
+    opens: 'Finish the Aircraft Factory and reach the rank Global Business Empire, then pay for the bridge at its gate.',
+    needs: [{ text: 'Finish the Aircraft Factory', yard: 'aircraft' }, { text: 'Reach the rank Global Business Empire', rank: 7 }],
+    later: ['Space Industry', 'Research Institutes'] },
 ];
 
 // ---------------------------------------------------------------- managers (phase 2)
@@ -383,6 +386,10 @@ export const ACHIEVEMENTS = [
   { id: 'maiden', name: 'Maiden voyage', desc: 'Bring a ship home from its first voyage', measure: 'voyages', at: 1, xp: 150 },
   { id: 'fareast', name: 'Old hand', desc: 'Bring a ship home from the Far East ten times', measure: 'voyagesFar', at: 10, xp: 300 },
   { id: 'secondship', name: 'Two ships', desc: 'Own a second ship', measure: 'ships', at: 2, xp: 300 },
+  // Three for Global Logistics, the first part of stage 5: 1,000 experience.
+  { id: 'acrossBridge', name: 'Over the bridge', desc: 'Open a yard of Global Logistics', measure: 'globalOpen', at: 1, xp: 250 },
+  { id: 'firstWorldbox', name: 'The whole world in a box', desc: 'Make a world container', measure: 'worldboxes', at: 1, xp: 300 },
+  { id: 'globalBuilt', name: 'Global network', desc: 'Build all four yards of Global Logistics to the last upgrade', measure: 'globalBuilt', at: 4, xp: 450 },
 ];
 
 // ---------------------------------------------------------------- selling the company (phase 4)

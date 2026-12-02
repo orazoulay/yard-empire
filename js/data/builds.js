@@ -4,8 +4,8 @@
 //
 // A build goes up in stages. Each stage needs goods, and takes them where goods are sold: at the shops.
 // So a build may only ask for goods that reach a shop. In a finished company planks, iron bars, steel,
-// plastic, circuits and engines never do: the next factory or a truck takes every one. Bread and gift sets always
-// do, because no machine uses them; of glass, gems, rings, bricks, chairs and cars a surplus does
+// plastic, circuits and engines never do: the next factory or a truck takes every one. Of glass, gems, rings, bricks,
+// chairs and cars a surplus does, and of bread and gift sets, which no machine used before Global Logistics
 // (SITE.surplus). tests/construction.test.mjs fails for a build that asks for any other good, and
 // tests/simulate-site.test.mjs measures every good a build asks for in four finished companies, from Trucking alone to
 // every manager fully trained: at least 5 a minute must reach the shops in each, or, of a good a truck carries,
@@ -41,7 +41,10 @@ export const SITE = {
   // tests/simulate-site.test.mjs measures what reaches the site with a stage running that asks for it: 24 to 85 a
   // minute of each, in the four companies (rings 20 to 31 without the gold truck). With no build running the trucks
   // take them; at the shops only bread, rings and gift sets are measured then.
-  surplus: ['glass', 'gem', 'ring', 'brick', 'chair', 'car'],
+  // Bread and gift sets have been materials of Global Logistics since 26 November 2026 (the Rail Terminal and the World
+  // Hub), whose trucks take all that is left of them, so they are on this list too: the same rule keeps them for a stage
+  // that asks for them, and the same test measures them at the site.
+  surplus: ['glass', 'gem', 'ring', 'brick', 'chair', 'car', 'bread', 'giftset'],
   // The plot, east of the Department Store. The camera looks north, so ground south of a yard is behind it.
   plot: { minX: 92, maxX: 116, minZ: 99, maxZ: 123 },
   // The way in: an opening in the east fence of the Department Store (the fence stands at x) and one opposite it in the

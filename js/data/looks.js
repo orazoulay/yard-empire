@@ -65,6 +65,7 @@ const BELT = {
   city:       { frame: 0x4a4f57, surface: '#23272e', chevron: 'rgba(255,200,40,0.55)' },
   metropolis: { frame: 0x2f8f83, surface: '#1c4f4a', chevron: 'rgba(255,255,255,0.3)' },
   region:     { frame: 0x35506b, surface: '#1f3346', chevron: 'rgba(242,182,48,0.55)' },
+  global:     { frame: 0x1f5f8a, surface: '#163a52', chevron: 'rgba(31,158,138,0.6)' },
 };
 
 /**
@@ -78,6 +79,7 @@ const BY_LOCATION = {
   city:       { ground: 'asphalt', fence: 'mesh', outfit: 'plant', shop: 'slate', stand: 'dock' },
   metropolis: { ground: 'concrete', fence: 'glass', outfit: 'assembly', shop: 'teal', stand: 'showroom' },
   region:     { ground: 'concrete', fence: 'mesh', outfit: 'rigger', shop: 'blue', stand: 'dock' },
+  global:     { ground: 'concrete', fence: 'mesh', outfit: 'rigger', shop: 'blue', stand: 'dock' },
 };
 
 const BY_YARD = {
@@ -105,6 +107,10 @@ const BY_YARD = {
   shipyard:    { ground: 'concrete', fence: 'mesh',   outfit: 'rigger',    shop: 'blue',     stand: 'depot' },       // slate made the depot a black slab on the pale concrete; the Aircraft Factory's is red
   advtech:     { ground: 'tile',     fence: 'glass',  outfit: 'lab',       shop: 'violet',   stand: 'showcase' },
   aircraft:    { ground: 'asphalt',  fence: 'mesh',   outfit: 'plant',     shop: 'red',      stand: 'showroom' },
+  boxworks:    { ground: 'concrete', fence: 'mesh',   outfit: 'rigger',    shop: 'blue',     stand: 'dock' },
+  rail:        { ground: 'gravel',   fence: 'iron',   outfit: 'smith',     shop: 'red',      stand: 'depot' },
+  aircargo:    { ground: 'asphalt',  fence: 'mesh',   outfit: 'plant',     shop: 'slate',    stand: 'weigh' },
+  worldhub:    { ground: 'tile',     fence: 'glass',  outfit: 'clerk',     shop: 'teal',     stand: 'showcase' },
 };
 
 /**
@@ -124,6 +130,7 @@ const DRESS_BY_LOCATION = {
   city:       { hero: [], trade: ['pallet', 'barrels', 'floodlight', 'bollards', 'hazardsign'], filler: ['crate', 'cones', 'barrel'], floor: 'paint', line: 0xf2b630 },
   metropolis: { hero: [], trade: ['planter', 'bollardlights', 'planttree', 'bench'], filler: ['pallet', 'litterbin', 'planter'], floor: 'plaza', line: 0x2f8f83 },
   region:     { hero: [], trade: ['pallet', 'crates', 'floodlight', 'bollards', 'handtruck'], filler: ['crate', 'barrel', 'cones'], floor: 'paint', line: 0xf2b630 },
+  global:     { hero: [], trade: ['pallet', 'crates', 'floodlight', 'bollards', 'forklift'], filler: ['crate', 'barrel', 'cones'], floor: 'paint', line: 0x1f9e8a },
 };
 const DRESS = {
   sawmill:     { hero: ['timbershed'], trade: ['logdeck', 'sawhorse', 'plankstack', 'pennant', 'firewood', 'stumpaxe'], filler: ['stump', 'crates', 'barrel', 'toolrack', 'lantern'], verge: GRASS, floor: 'boards' },
@@ -158,6 +165,11 @@ const DRESS = {
   shipyard:    { hero: ['gantry'], trade: ['beams', 'coils', 'gascyl', 'cabledrums', 'toolchest', 'floodlight'], filler: ['pallet', 'barrel', 'cones', 'beams'], floor: 'paint', line: 0xf2b630 },
   advtech:     { hero: ['ventshed'], trade: ['servers', 'acunit', 'partsbins', 'solar', 'handtruck', 'lampglobe'], filler: ['pallet', 'crate', 'bollards', 'cones'], floor: 'paint', line: 0x25b8c9 },
   aircraft:    { hero: ['tankfarm', 'windsock'], trade: ['tyres', 'panelrack', 'toolchest', 'forklift', 'chargepost', 'floodlight'], filler: ['pallet', 'cones', 'bollards', 'barrels'], floor: 'paint', line: 0xf2b630 },
+  // Global Logistics: steel boxes, rails, an apron and a hall of the world's goods
+  boxworks:    { hero: ['gantry', 'pylon'], trade: ['beams', 'coils', 'pallet', 'forklift', 'floodlight'], filler: ['crate', 'cones', 'bollards'], floor: 'paint', line: 0x2f7fbf },
+  rail:        { hero: ['piperack'], trade: ['cabledrums', 'pipestack', 'beams', 'handtruck', 'floodlight'], filler: ['pallet', 'crate', 'cones'], floor: 'paint', line: 0xd9822b },
+  aircargo:    { hero: ['windsock', 'dishmast'], trade: ['totes', 'forklift', 'pallet', 'chargepost', 'floodlight'], filler: ['crate', 'cones', 'bollards'], floor: 'paint', line: 0xe0a020 },
+  worldhub:    { hero: ['ventshed', 'dishmast'], trade: ['servers', 'partsbins', 'totes', 'solar', 'lampglobe'], filler: ['pallet', 'crate', 'bollards'], floor: 'paint', line: 0x1f9e8a },
 };
 
 /**

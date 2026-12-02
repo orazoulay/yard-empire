@@ -160,6 +160,39 @@ export const MODELS = {
     ...[-1, 1].map(s => blockPart(0.12, 0.035, 0.06, 0xffd23f, [s * 0.055, 0.118, 0], [0, 0, s * 0.45])),
     blockPart(0.05, 0.05, 0.05, shade(0xffd23f, 0.85), [0, 0.11, 0]),
   ]),
+  /** A shipping container: a steel box with raised ribs over its top and down both sides, and two lock bars on its doors. */
+  container: ({ size: [w, h, d], color }) => merge(steelBox(w, h, d, color, [-3, -2, -1, 0, 1, 2, 3])),
+  /** A world container: the same box with a broad white band around its middle and a blue globe on the band, on top and on both sides. */
+  worldbox: ({ size: [w, h, d], color }) => merge([
+    ...steelBox(w, h, d, color, [-3, -2, 2, 3]),
+    blockPart(0.3, h - 0.008, d - 0.008, 0xf1f6f4),
+    roundPart(0.1, 0.1, 0.01, 0x2a6fd0, [0, h / 2 - 0.005, 0], [0, 0, 0], 10),
+    roundPart(0.1, 0.1, d, 0x2a6fd0, [0, 0, 0], lying, 10),
+  ]),
+  /**
+   * A freight wagon, drawn as a toy one so that it reads in a worker's hands: two axles of large dark wheels with pale
+   * hubs that stand out past the body, a dark underframe with buffers, a short boxcar body in a brighter red than the
+   * item's own (a metal finish darkens it), a pale sliding door in each side, and a silver roof that steps up to a
+   * crown along its middle.
+   */
+  wagon: ({ size: [w, h, d], color }) => merge([
+    ...[-0.29, 0.29].map(x => roundPart(0.09, 0.09, d - 0.012, 0x17191c, [x, -h / 2 + 0.09, 0], lying, 10)),
+    ...[-0.29, 0.29].map(x => roundPart(0.04, 0.04, d, 0xd8dde2, [x, -h / 2 + 0.09, 0], lying, 6)),
+    blockPart(w - 0.06, 0.035, d - 0.1, 0x2b3037, [0, -0.0325, 0]),
+    ...[-1, 1].map(s => blockPart(0.05, 0.04, 0.2, 0x2b3037, [s * (w / 2 - 0.025), -0.035, 0])),
+    blockPart(w - 0.1, 0.115, d - 0.08, shade(color, 1.5), [0, 0.0425, 0]),
+    blockPart(0.26, 0.1, d - 0.06, 0xead9b8, [0, 0.04, 0]),
+    blockPart(w - 0.06, 0.022, d - 0.04, 0xb4bac1, [0, 0.111, 0]),
+    blockPart(w - 0.12, 0.028, d - 0.2, 0xcdd2d8, [0, h / 2 - 0.014, 0]),
+  ]),
+  /** Air freight: a box on an aluminium pallet, tied down with two dark straps across and one along, a white label on top. */
+  airfreight: ({ size: [w, h, d], color }) => merge([
+    blockPart(w, 0.03, d, 0xc9cfd5, [0, -h / 2 + 0.015, 0]),
+    blockPart(w - 0.05, h - 0.045, d - 0.05, color, [0, 0.0075, 0]),
+    ...[-0.14, 0.14].map(x => blockPart(0.05, h - 0.03, d - 0.03, 0x26323f, [x, 0.015, 0])),
+    blockPart(w - 0.03, h - 0.03, 0.05, 0x26323f, [0, 0.015, 0]),
+    blockPart(0.16, 0.006, 0.12, 0xffffff, [0, h / 2 - 0.013, 0.125]),
+  ]),
   /** A cut gem: a pointed pavilion under a flat-topped crown. */
   gem: ({ r, color }) => merge([
     { geo: new THREE.ConeGeometry(r, r * 1.1, 8).rotateX(Math.PI).translate(0, r * 0.55, 0), color },
@@ -180,6 +213,18 @@ function frustum(bw, bd, tw, td, h, y0) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.computeVertexNormals();
   return geo;
+}
+/**
+ * The parts of a steel freight box, centred on its middle: the body, raised ribs as hoops over its top and down both
+ * sides at the places `ribs` names (-3 to 3: seven places, evenly from end to end; the two outermost are its end frames,
+ * darker), and the doors' two lock bars at one end.
+ */
+function steelBox(w, h, d, color, ribs) {
+  return [
+    blockPart(w - 0.03, h - 0.03, d - 0.03, color),
+    ...ribs.map(i => blockPart(0.045, h, d, shade(color, Math.abs(i) === 3 ? 0.55 : 0.74), [i * (w - 0.061) / 6, 0, 0])),
+    ...[-0.07, 0.07].map(z => blockPart(0.01, h * 0.8, 0.022, 0xd8dde2, [w / 2 - 0.005, 0, z])),
+  ];
 }
 function drum({ r, h, color }) {
   const rim = shade(color, 0.72), R = r - 0.012;

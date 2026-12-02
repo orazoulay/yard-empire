@@ -213,6 +213,20 @@ export function andList(names) { return names.length < 2 ? names.join('') : name
 // player's switch for the site is then the choice "build now, or let the trucks run", and every screen that shows a
 // held route or a yard standing still for it says so, and names the switch.
 export const LET_RUN = 'Switch off Deliveries to the site to let the trucks run.';
+// The trucks into stage 5 also leave the ship parts for a running refit (Company.heldBy): what lets a held route run,
+// for its card in the Logistics tab.
+export const RUNS_AGAIN = { site: LET_RUN, refit: 'The trucks run again once the refit has them.' };
+/**
+ * The Port tab, under the refits, while a truck into stage 5 carries ship parts: what a refit stops, said before one is
+ * paid for (`running` false) and while one is built. yards: the names of the yards that stand still.
+ */
+export const refitStopsText = (yards, running) => {
+  const list = `the ${andList(yards)} of Global Logistics stand still until it has them`;
+  return running ? `The trucks leave the ship parts for this refit: ${list}. Time away brings it no parts.`
+    : `While a refit is built, the trucks leave the ship parts for it: ${list}. Time away brings a refit no parts.`;
+};
+/** The Port tab, when a marked good is one the trucks into stage 5 take before it reaches a shop (goods: their names). */
+export const truckedFirstText = goods => `The trucks to Global Logistics take the ${andList(goods)} first: a ship loads what they leave at the shops.`;
 /** The Construction tab: the goods the trucks leave for this stage, and the yards that stand still meanwhile. */
 export const siteHoldText = (goods, yards) => `The trucks leave the ${andList(goods)} for this stage. Standing still until it has them: ${yards.join(', ')}. ${LET_RUN}`;
 /** The Port tab, when a good it waits for is made by a yard that stands still for the site (products: their names). */

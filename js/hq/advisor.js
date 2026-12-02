@@ -16,14 +16,15 @@ export class HqAdvisor {
   advisor() {
     const c = this.company, econ = this.game.econ, watch = this.game.watch;
     const KIND = { carriers: 'Nobody carrying', blocked: 'Goods pile up', starved: 'Waiting for material', loss: 'Losing money' };
-    const holds = c.siteHolds();   // once for every yard: what a running build holds back
-    const tips = AREAS.filter(a => econ.areaOpen(a.id)).map(a => ({ a, tip: advise(c.yardFacts(a.id, watch?.read(a.id), holds)) })).filter(x => x.tip);
+    const holds = c.siteHolds(), refit = c.refitHolds();   // once for every yard: what a running build holds back, and a running refit
+    const tips = AREAS.filter(a => econ.areaOpen(a.id)).map(a => ({ a, tip: advise(c.yardFacts(a.id, watch?.read(a.id), holds, refit)) })).filter(x => x.tip);
     const settling = c.age < ADVICE.window;
     const cards = tips.map(({ a, tip }) => {
       const lock = tip.go === 'research' || tip.go === 'logistics' ? c.tabLock(tip.go) : null;
       const action = tip.go === 'logistics' ? this.button_('Logistics', 'advice-' + a.id, () => this.go('logistics'), { cls: 'primary' })
         : tip.go === 'research' && !lock ? this.button_('Open lab', 'advice-' + a.id, () => this.go('research'), { cls: 'primary' })
           : tip.go === 'construction' ? this.button_('Construction', 'advice-' + a.id, () => this.go('construction'))
+            : tip.go === 'port' ? this.button_('Port', 'advice-' + a.id, () => this.go('port'))
             : tip.go === 'yard' ? this.button_('Go there', 'advice-' + a.id, () => { if (this.game.travel(a.id)) this.close(); }) : null;
       return h('article', { class: 'hq-card advice' },
         h('header', {}, h('h4', { text: a.name }), h('span', { class: 'hq-chip ' + (tip.kind === 'loss' ? 'bad' : ''), text: KIND[tip.kind] })),

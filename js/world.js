@@ -286,6 +286,68 @@ const PORT_YARD = AREAS.find(a => a.stations.some(s => s.type === 'quay'));
 const HARBOUR = PORT_YARD ? { minX: PORT_YARD.bounds.minX, maxX: PORT_YARD.bounds.maxX, quayX: PORT_YARD.stations.find(s => s.type === 'quay').x } : null;
 const SAND = 0xe8cd8e, WET_SAND = 0xc4a266, FOAM = 0xf2fbff, SURF = 0xa6e2e6, SHALLOW = 0x4fc0cf, MID = 0x3299cb, DEEP = 0x2a78b2;
 
+/** Where a bridge crosses the coast (a gate with a bridge in the coast row's south fence): the x of its middle. No rock or tuft of the beach lies under it. */
+const CROSSINGS = AREAS.filter(a => a.gate?.bridge && a.gate.side === 's').map(a => a.gate.at);
+/** Where those bridges land across the water: { x, z }, on the fence of the yard they lead to. */
+const LANDINGS = AREAS.filter(a => a.gate?.bridge && a.gate.side === 's').map(a => ({ x: a.gate.at, z: a.bounds.maxZ + a.gate.bridge }));
+
+// What the mainland's coast and the island's shore are both made of: colours kept in the shapes' corners, ribbons of
+// sand and water laid from one cross-section of the shore to the next, and rocks and tufts of dune grass set into them.
+const _tone = new THREE.Color(), _toward = new THREE.Color();
+/** A colour as [r, g, b]; with `other` and k, mixed that far toward it. */
+const tone = (hex, other = hex, k = 0) => { _tone.setHex(hex); _toward.setHex(other); return [_tone.r + (_toward.r - _tone.r) * k, _tone.g + (_toward.g - _tone.g) * k, _tone.b + (_toward.b - _tone.b) * k]; };
+/** A mesh of triangles from flat lists ({ pos, nor, col }), every corner with its own colour and normal. */
+function sheetOf(lists, material, name) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(lists.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(lists.nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(lists.col, 3));
+  geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, material); m.receiveShadow = true; m.name = name;
+  return m;
+}
+/**
+ * The quads between neighbouring cross-sections of a shore, as triangles facing up, into `out` ({ pos, nor, col }).
+ * A cross-section is its points from the land out, each [x, y, z, [r, g, b]]; with the land on the left, the sections
+ * run toward the viewer (the coast: west to east).
+ */
+function ribbon(lines, out) {
+  for (let i = 0; i + 1 < lines.length; i++) for (let k = 0; k + 1 < lines[i].length; k++) {
+    const corner = (j, r) => { const [x, y, z, rgb] = lines[j][r]; out.pos.push(x, y, z); out.nor.push(0, 1, 0); out.col.push(...rgb); };
+    corner(i, k); corner(i, k + 1); corner(i + 1, k); corner(i + 1, k); corner(i, k + 1); corner(i + 1, k + 1);
+  }
+}
+const ROCK = new THREE.DodecahedronGeometry(1, 0), BLADE = new THREE.ConeGeometry(0.15, 0.55, 4).translate(0, 0.27, 0).toNonIndexed();
+const GREYS = [0x8d9294, 0x9da2a3, 0x7c8183, 0xa59d8f], GREENS = [0x9db556, 0x86a24a, 0xb5c06a];
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _sc = new THREE.Vector3();
+const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3(), _n = new THREE.Vector3();
+/** One copy of a shape, placed by _m4, in one colour and with the flat normals of its faces, into `out`. */
+function stamp(geo, rgb, out) {
+  const P = geo.attributes.position;
+  for (let i = 0; i < P.count; i += 3) {
+    _va.fromBufferAttribute(P, i).applyMatrix4(_m4); _vb.fromBufferAttribute(P, i + 1).applyMatrix4(_m4); _vc.fromBufferAttribute(P, i + 2).applyMatrix4(_m4);
+    _n.subVectors(_vb, _va).cross(_vc.clone().sub(_va)).normalize();
+    for (const v of [_va, _vb, _vc]) { out.pos.push(v.x, v.y, v.z); out.nor.push(_n.x, _n.y, _n.z); out.col.push(...rgb); }
+  }
+}
+/** A rock at (x, z), k large, turned by `turn` (0..1, which also picks its grey): on the sand, or half in the water. */
+function rockInto(out, x, z, k, turn, onSand) {
+  const y = (onSand ? -0.05 : SEA_LEVEL) + k * 0.15;
+  _m4.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(turn * 2, turn * 9, turn)), _sc.set(k * 1.3, k * (0.55 + turn * 0.3), k));
+  stamp(ROCK, tone(GREYS[Math.floor(turn * GREYS.length * 0.999)]), out);
+}
+/** A tuft of dune grass at (x, z): three blades leaning apart; t picks their greens. */
+function tuftInto(out, x, z, k, turn, t) {
+  for (let b = 0; b < 3; b++) {
+    const a = turn * 6.28 + b * 2.1;
+    _m4.compose(_p.set(x + Math.cos(a) * 0.14 * k, 0, z + Math.sin(a) * 0.1 * k), _q.setFromEuler(_e.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)), _sc.setScalar(k * (0.8 + b * 0.15)));
+    stamp(BLADE, tone(GREENS[(t + b) % 3]), out);
+  }
+}
+let shore = null;
+/** The two surfaces of a shore, made once: the sand (rocks and tufts are of it too), which the rain soaks, and the water: smoother, and it mirrors the sky a little. */
+const shoreSurfaces = () => (shore ||= { sand: soaks(mat(0xffffff, { vertexColors: true, roughness: 0.95 })), glassy: mat(0xffffff, { vertexColors: true, roughness: 0.35, envMapIntensity: 0.55 }) });
+
 /** Where a beach meets the water at x: a long gentle wave. The water deepens from this line out, also off the Port's wall. */
 const beachLine = (x, seaZ) => seaZ + 2.3 + 0.55 * Math.sin(x * 0.19 + 0.7) + 0.3 * Math.sin(x * 0.47 + 2.1);
 /**
@@ -311,11 +373,12 @@ const sandEdge = (x, seaZ) => seaZ - 0.2 - 0.45 * (1 + Math.sin(x * 0.29 + 1.3))
  * beyond is one flat sheet, and the wall is joined into a mesh of its own.
  * @param map      the yards' extent  @param seaZ  where the land of the coast row ends (its fences)
  * @param harbour  { minX, maxX, quayX }: the Port's front, or null
+ * @param o        crossings: where a bridge crosses the beach (the x of its middle); island: the rectangle that holds
+ *                 the yards of an island out in this sea, or null: the open sea is left out under the island and the
+ *                 water makeIslandSea lays around it, as it is under the near water of this coast
  */
-export function makeCoast(map, seaZ, harbour = HARBOUR) {
+export function makeCoast(map, seaZ, harbour = HARBOUR, { crossings = CROSSINGS, island = null } = {}) {
   const group = new THREE.Group(), cx = (map.minX + map.maxX) / 2, from = map.minX - 44, to = map.maxX + 44, CHUNK = 26, STEP = 1.2;
-  const c = new THREE.Color(), mix = new THREE.Color();
-  const tone = (hex, other = hex, k = 0) => { c.setHex(hex); mix.setHex(other); return [c.r + (mix.r - c.r) * k, c.g + (mix.g - c.g) * k, c.b + (mix.b - c.b) * k]; };
   const onWall = x => harbour && x >= harbour.minX && x <= harbour.maxX;
   const FAR = 13;   // the near water reaches this far beyond the beach's line; the open sea lies beyond
   /** The rows of the beach and of the near water at x, from the land out: [z, y, [r, g, b]]. */
@@ -329,28 +392,15 @@ export function makeCoast(map, seaZ, harbour = HARBOUR) {
     for (const list of [beach, water]) for (let i = 1; i < list.length; i++) list[i][0] = Math.max(list[i][0], list[i - 1][0] + 0.02);   // always outward
     return [beach, water];
   };
-  /** A mesh of triangles from flat lists, every corner with its own colour and normal. */
-  const sheet = (pos, nor, col, material, name) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, material); m.receiveShadow = true; m.name = name; group.add(m);
-    return m;
-  };
-  /** The quads between the rows of neighbouring columns, as triangles facing up, into `out` ({ pos, nor, col }). */
-  const strip = (xs, lines, out) => {
-    for (let i = 0; i + 1 < xs.length; i++) for (let k = 0; k + 1 < lines[i].length; k++) {
-      const corner = (j, r) => { const [z, y, rgb] = lines[j][r]; out.pos.push(xs[j], y, z); out.nor.push(0, 1, 0); out.col.push(...rgb); };
-      corner(i, k); corner(i, k + 1); corner(i + 1, k); corner(i + 1, k); corner(i, k + 1); corner(i + 1, k + 1);
-    }
-  };
+  const sheet = (lists, material, name) => group.add(sheetOf(lists, material, name));
+  /** The quads between the rows of neighbouring columns (ribbon), the columns at `xs`. */
+  const strip = (xs, lines, out) => ribbon(xs.map((x, i) => lines[i].map(([z, y, rgb]) => [x, y, z, rgb])), out);
   // rocks and tufts, placed once from a run of numbers of their own; each is put into the stretch it stands in
   const rnd = mulberry(41), rocks = [], tufts = [], near = x => harbour && x > harbour.minX - 1.2 && x < harbour.maxX + 1.2;
+  const under = (x, pad) => crossings.some(b => Math.abs(x - b) < pad);   // where a bridge crosses the beach, its deck lies over the sand
   for (let i = 0; i < 40; i++) {   // along the water: some on the wet sand, some half in the water
     const x = from + 6 + rnd() * (to - from - 12), w = waterline(x, seaZ, harbour), k = 0.25 + rnd() * 0.5, turn = rnd(), z = w - 0.5 + rnd() * 1.6;
-    if (!near(x)) rocks.push([x, z, k, turn]);
+    if (!near(x) && !under(x, 3.6)) rocks.push([x, z, k, turn]);
   }
   if (harbour) for (const end of [harbour.minX, harbour.maxX]) {   // the stones heaped against the ends of the wall
     const out = end === harbour.minX ? -1 : 1;
@@ -358,23 +408,9 @@ export function makeCoast(map, seaZ, harbour = HARBOUR) {
   }
   for (let i = 0; i < 60; i++) {   // dune grass at the foot of the fences and the forest, outside the yards
     const x = from + 4 + rnd() * (to - from - 8), z = seaZ + 0.2 + rnd() * 0.9, k = 0.7 + rnd() * 0.6, turn = rnd();
-    if (!near(x)) tufts.push([x, z, k, turn]);
+    if (!near(x) && !under(x, 2.9)) tufts.push([x, z, k, turn]);
   }
-  const ROCK = new THREE.DodecahedronGeometry(1, 0), BLADE = new THREE.ConeGeometry(0.15, 0.55, 4).translate(0, 0.27, 0).toNonIndexed();
-  const GREYS = [0x8d9294, 0x9da2a3, 0x7c8183, 0xa59d8f], GREENS = [0x9db556, 0x86a24a, 0xb5c06a];
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), n = new THREE.Vector3();
-  /** One copy of a shape, placed by m4, in one colour and with the flat normals of its faces, into `out`. */
-  const solid = (geo, rgb, out) => {
-    const P = geo.attributes.position;
-    for (let i = 0; i < P.count; i += 3) {
-      va.fromBufferAttribute(P, i).applyMatrix4(m4); vb.fromBufferAttribute(P, i + 1).applyMatrix4(m4); vc.fromBufferAttribute(P, i + 2).applyMatrix4(m4);
-      n.subVectors(vb, va).cross(vc.clone().sub(va)).normalize();
-      for (const v of [va, vb, vc]) { out.pos.push(v.x, v.y, v.z); out.nor.push(n.x, n.y, n.z); out.col.push(...rgb); }
-    }
-  };
-  const sand = soaks(mat(0xffffff, { vertexColors: true, roughness: 0.95 }));
-  const glassy = mat(0xffffff, { vertexColors: true, roughness: 0.35, envMapIntensity: 0.55 });   // the water: smoother than the sand, and it mirrors the sky a little
+  const { sand, glassy } = shoreSurfaces();
   const edges = [cx - 350];
   for (let x = from; x < to - 1; x += CHUNK) edges.push(x);
   edges.push(to, cx + 350);
@@ -388,27 +424,23 @@ export function makeCoast(map, seaZ, harbour = HARBOUR) {
     const lines = xs.map(rows), land = { pos: [], nor: [], col: [] }, sea = { pos: [], nor: [], col: [] };
     strip(xs, lines.map(l => l[0]), land);
     strip(xs, lines.map(l => l[1]), sea);
-    for (const [x, z, k, turn] of rocks) {
-      if (x < x0 || x >= x1) continue;
-      const y = (z < waterline(x, seaZ, harbour) - 0.4 ? -0.05 : SEA_LEVEL) + k * 0.15;
-      m4.compose(p.set(x, y, z), q.setFromEuler(e.set(turn * 2, turn * 9, turn)), sc.set(k * 1.3, k * (0.55 + turn * 0.3), k));
-      solid(ROCK, tone(GREYS[Math.floor(turn * GREYS.length * 0.999)]), land);
-    }
-    tufts.forEach(([x, z, k, turn], t) => {
-      if (x < x0 || x >= x1) return;
-      for (let b = 0; b < 3; b++) {
-        const a = turn * 6.28 + b * 2.1;
-        m4.compose(p.set(x + Math.cos(a) * 0.14 * k, 0, z + Math.sin(a) * 0.1 * k), q.setFromEuler(e.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)), sc.setScalar(k * (0.8 + b * 0.15)));
-        solid(BLADE, tone(GREENS[(t + b) % 3]), land);
-      }
-    });
-    sheet(land.pos, land.nor, land.col, sand, 'beach');
-    sheet(sea.pos, sea.nor, sea.col, glassy, 'sea');
+    for (const [x, z, k, turn] of rocks) if (x >= x0 && x < x1) rockInto(land, x, z, k, turn, z < waterline(x, seaZ, harbour) - 0.4);
+    tufts.forEach(([x, z, k, turn], t) => { if (x >= x0 && x < x1) tuftInto(land, x, z, k, turn, t); });
+    sheet(land, sand, 'beach');
+    sheet(sea, glassy, 'sea');
   }
   // the open sea beyond the near water: one sheet, a hair lower, so that the near water is drawn where the two meet
-  const deep = tone(DEEP), z0 = seaZ + 2.3 - 0.85 + FAR - 0.6, z1 = seaZ + 330, open = { pos: [], nor: [], col: [] };
-  strip([cx - 350, cx + 350], [[[z0, SEA_LEVEL - 0.004, deep], [z1, SEA_LEVEL - 0.004, deep]], [[z0, SEA_LEVEL - 0.004, deep], [z1, SEA_LEVEL - 0.004, deep]]], open);
-  sheet(open.pos, open.nor, open.col, glassy, 'open sea');
+  // Two sheets of water never lie one over the other, a few millimetres apart: from far off they would tear. So
+  // where an island's own water lies (makeIslandSea), the open sea has a hole, just inside that water's outer edge.
+  const deep = tone(DEEP), z0 = seaZ + 2.3 - 0.85 + FAR - 0.6, z1 = seaZ + 330, open = { pos: [], nor: [], col: [] }, Y = SEA_LEVEL - 0.004;
+  const H = ISLAND_SEA - 0.6, hole = island && island.minZ - H > z0 + 1 ? { x0: island.minX - H, x1: island.maxX + H, z0: island.minZ - H, z1: island.maxZ + H } : null;
+  const xs = hole ? [cx - 350, hole.x0, hole.x1, cx + 350] : [cx - 350, cx + 350], zs = hole ? [z0, hole.z0, hole.z1, z1] : [z0, z1];
+  for (let i = 0; i + 1 < xs.length; i++) for (let k = 0; k + 1 < zs.length; k++) {   // nine fields with shared corners, the middle one left out
+    if (hole && i === 1 && k === 1) continue;
+    const line = [[zs[k], Y, deep], [zs[k + 1], Y, deep]];
+    strip([xs[i], xs[i + 1]], [line, line], open);
+  }
+  sheet(open, glassy, 'open sea');
 
   if (harbour) {   // the Port's wall: stone from the sea bed to the quay's level, a coping along its edge, bollards on it
     const wall = new THREE.Group(), w = harbour.maxX - harbour.minX, mid = (harbour.minX + harbour.maxX) / 2;
@@ -428,6 +460,107 @@ export function makeCoast(map, seaZ, harbour = HARBOUR) {
 
 /** The share of each list of undergrowth and flowers the low graphics level draws: the first part of it (setDetail). */
 export const LOW_SHARE = 0.4;
+/** How far the island of Global Logistics reaches beyond the fences of its yards, on every side. */
+export const ISLAND_MARGIN = 4;
+/** How far the island's own water reaches beyond those fences (makeIslandSea): a rectangle, where the open sea takes over (makeCoast). */
+const ISLAND_SEA = 12.6;
+/**
+ * The line of the island's shore, walked once around: the fence line of its yards with the corners turned in six
+ * steps (so one cross-section points straight out of each corner), as cross-sections { x, z, nx, nz (the way out to sea), s (metres walked) }, the first one again at the end.
+ * They run so that ribbon() lays its triangles face up. With them, how far out the water's edge lies at s, and where
+ * the sand begins: the mainland beach's two long waves and its ragged edge, fitted to close on themselves.
+ */
+function islandShore(rect) {
+  const sections = [], STEP = 2, TURN = 6, { minX, maxX, minZ, maxZ } = rect;
+  // the four sides, each from its first corner to its second, with the way out; after each side, its second corner is turned
+  const sides = [[maxX, minZ, minX, minZ, 0, -1], [minX, minZ, minX, maxZ, -1, 0], [minX, maxZ, maxX, maxZ, 0, 1], [maxX, maxZ, maxX, minZ, 1, 0]];
+  let s = 0;
+  sides.forEach(([x0, z0, x1, z1, nx, nz], k) => {
+    const long = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(long / STEP), [, , , , mx, mz] = sides[(k + 1) % 4];
+    for (let i = 0; i <= n; i++) sections.push({ x: x0 + (x1 - x0) * i / n, z: z0 + (z1 - z0) * i / n, nx, nz, s: s + long * i / n });
+    s += long;
+    for (let i = 1; i < TURN; i++) { const a = Math.PI / 2 * i / TURN; sections.push({ x: x1, z: z1, nx: nx * Math.cos(a) + mx * Math.sin(a), nz: nz * Math.cos(a) + mz * Math.sin(a), s: s + 3 * a }); }
+    s += 3 * Math.PI / 2;
+  });
+  sections.push({ ...sections[0], s });
+  const wave = (per, phase) => { const n = Math.max(1, Math.round(per * s / (2 * Math.PI))); return at => Math.sin(2 * Math.PI * n * at / s + phase); };
+  const w1 = wave(0.19, 0.7), w2 = wave(0.47, 2.1), e1 = wave(0.29, 1.3), e2 = wave(0.83, 0);
+  return { sections, water: at => 3.3 + 0.28 * w1(at) + 0.12 * w2(at), sand: at => 0.6 + 0.3 * (1 + e1(at)) + 0.12 * (1 + e2(at)) };
+}
+/**
+ * The island across the strait: land at the height of the yards' ground, around the rectangle that holds its yards and
+ * ISLAND_MARGIN beyond it on every side. Grass under the yards and a little past their fences, with the ground's own
+ * picture (a yard not yet bought is forest on it, like the mainland's), then the mainland's beach all the way round:
+ * dry sand, wet sand down to the water's edge, and from there a foot that goes down under the sea. Nothing on it is
+ * higher than the yards' ground. The water around it and the rocks in it are makeIslandSea's.
+ * @param rect  { minX, maxX, minZ, maxZ }: what holds the island's yards
+ */
+export function makeIsland(rect) {
+  const g = new THREE.Group(), M = ISLAND_MARGIN, { sections, water, sand } = islandShore(rect);
+  // the grass: the rectangle and a metre and a half around it, its corners rounded as the shore's are
+  const TILE = 700 / 88, GRASS = 1.5, pos = [], nor = [], uv = [], cx = (rect.minX + rect.maxX) / 2, cz = (rect.minZ + rect.maxZ) / 2;
+  const turf = (x, z) => { pos.push(x, 0, z); nor.push(0, 1, 0); uv.push(x / TILE, -z / TILE); };
+  for (let i = 0; i + 1 < sections.length; i++) {
+    const a = sections[i], b = sections[i + 1];
+    turf(cx, cz); turf(a.x + a.nx * GRASS, a.z + a.nz * GRASS); turf(b.x + b.nx * GRASS, b.z + b.nz * GRASS);
+  }
+  const top = new THREE.BufferGeometry();
+  top.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); top.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); top.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const land = new THREE.Mesh(top, soaks(mat(0xffffff, { ...grass(1, 1), roughness: 0.95 }))); land.receiveShadow = true; land.name = 'island'; g.add(land);
+  // the beach around it, from where the sand begins in the grass to the island's foot under the water
+  const beach = { pos: [], nor: [], col: [] }, dry = tone(SAND), wet = tone(WET_SAND);
+  ribbon(sections.map(({ x, z, nx, nz, s }) => {
+    const w = water(s);
+    return [[sand(s), 0.004, dry], [w - 1.3, 0.006, dry], [w - 0.8, -0.1, dry], [w - 0.3, SEA_LEVEL + 0.06, wet], [w, SEA_LEVEL + 0.005, wet], [M, -1.2, wet]].map(([d, y, rgb]) => [x + nx * d, y, z + nz * d, rgb]);
+  }), beach);
+  g.add(sheetOf(beach, shoreSurfaces().sand, 'island beach'));
+  return g;
+}
+/**
+ * The sea around the island, and what stands in it: a line of foam at the water's edge, a second of surf, and shallow
+ * water that deepens to the colour of the open sea, as off the mainland's beach but in less room, for the ships pass
+ * 6 m off this shore; a heap of rocks at each corner and a few along the beaches, in the surf and on the wet sand; and
+ * tufts of dune grass at the foot of the fences, none where a bridge lands. No tree: nothing grows in the strait. Two
+ * meshes, each joined into one shape; nothing moves.
+ * @param rect      what holds the island's yards
+ * @param landings  [{ x, z }]: where a bridge lands on the island's fence
+ */
+export function makeIslandSea(rect, landings = LANDINGS) {
+  const g = new THREE.Group(), { sections, water } = islandShore(rect), sea = { pos: [], nor: [], col: [] }, rocks = { pos: [], nor: [], col: [] };
+  ribbon(sections.map(({ x, z, nx, nz, s }) => {
+    const w = water(s);
+    // the last row lies on a rectangle around the island: there the open sea begins, a hair lower (makeCoast)
+    return [[w, tone(FOAM)], [w + 0.3, tone(FOAM, SHALLOW, 0.35)], [w + 0.9, tone(SHALLOW)], [w + 1.7, tone(SHALLOW)], [w + 2.0, tone(SURF)], [w + 2.35, tone(SHALLOW)], [w + 4.2, tone(MID)], [w + 8, tone(DEEP)],
+      [ISLAND_SEA / Math.max(Math.abs(nx), Math.abs(nz)), tone(DEEP)]].map(([d, rgb]) => [x + nx * d, SEA_LEVEL, z + nz * d, rgb]);
+  }), sea);
+  g.add(sheetOf(sea, shoreSurfaces().glassy, 'island sea'));
+  const rnd = mulberry(53), corners = [[rect.maxX, rect.minZ, 1, -1], [rect.minX, rect.minZ, -1, -1], [rect.minX, rect.maxZ, -1, 1], [rect.maxX, rect.maxZ, 1, 1]];
+  for (const [x, z, sx, sz] of corners) for (let i = 0; i < 7; i++) {   // around the corner, from the wet sand out into the surf
+    const a = (0.08 + 0.84 * rnd()) * Math.PI / 2, far = 2.5 + rnd() * 2.4, k = 0.3 + rnd() * 0.45, turn = rnd();
+    rockInto(rocks, x + sx * Math.cos(a) * far, z + sz * Math.sin(a) * far, k, turn, far < 2.9);
+  }
+  for (let i = 0; i < 40; i++) {   // dune grass at the foot of the fences, in the grass and the first of the sand
+    const { x, z, nx, nz } = sections[Math.floor(rnd() * (sections.length - 1))], along = (rnd() - 0.5) * 1.6, out = 0.25 + rnd() * 0.9, k = 0.7 + rnd() * 0.6, turn = rnd();
+    const tx = x + nx * out - nz * along, tz = z + nz * out + nx * along;
+    if (!landings.some(l => Math.hypot(tx - l.x, tz - l.z) < 3.4)) tuftInto(rocks, tx, tz, k, turn, i);
+  }
+  // Along the four beaches, as along the mainland's: a rock every ten metres or so, on the wet sand or half in the
+  // water, and more dune grass. From a run of numbers of their own, so that what stands at the corners stays there.
+  const more = mulberry(59), straight = sections.slice(0, -1).filter(c => c.nx === 0 || c.nz === 0);
+  const clear = (tx, tz, pad) => !landings.some(l => Math.abs(tx - l.x) < pad && Math.abs(tz - l.z) < 8);
+  for (let i = 0; i < 26; i++) {
+    const { x, z, nx, nz, s } = straight[Math.floor(more() * straight.length)], w = water(s), out = w - 0.5 + more() * 1.6, k = 0.25 + more() * 0.5, turn = more();
+    const tx = x + nx * out, tz = z + nz * out;
+    if (clear(tx, tz, 3.8)) rockInto(rocks, tx, tz, k, turn, out < w - 0.4);
+  }
+  for (let i = 0; i < 30; i++) {
+    const { x, z, nx, nz } = straight[Math.floor(more() * straight.length)], along = (more() - 0.5) * 1.8, out = 0.25 + more() * 1.1, k = 0.7 + more() * 0.6, turn = more();
+    const tx = x + nx * out - nz * along, tz = z + nz * out + nx * along;
+    if (clear(tx, tz, 3.2)) tuftInto(rocks, tx, tz, k, turn, i);
+  }
+  g.add(sheetOf(rocks, shoreSurfaces().sand, 'island rocks'));
+  return g;
+}
 /**
  * `old` with `more` worked in, so that the low graphics level, which draws the first LOW_SHARE of the list, draws the
  * same entries of `old` as it did without `more` and about the same share of `more`.
@@ -457,9 +590,11 @@ export function randomTreesIn(rect, count, seed, pad = 2.5) {
  * @param clear      more ground to keep free of trees and of the city's buildings (the building site's plot)
  * @param o          seaZ: where the sea begins (south of the coast row), or null for none: nothing grows from two metres
  *                   before it on; south: false when the coast row lies along the city's south side (no street there);
- *                   harbour: the Port's front on the water, where a stone wall stands instead of a beach (makeCoast)
+ *                   harbour: the Port's front on the water, where a stone wall stands instead of a beach (makeCoast);
+ *                   island: the rectangle that holds the yards across the strait (makeIsland), or null. Those yards are
+ *                   not among areaRects: the forest is scattered over the mainland's own extent, as it always was
  */
-export function createWorld(areaRects, clear = [], { seaZ = null, south = true, harbour = HARBOUR } = {}) {
+export function createWorld(areaRects, clear = [], { seaZ = null, south = true, harbour = HARBOUR, island = null } = {}) {
   const scene = new THREE.Scene();
   // The scene itself never moves. Left to itself it would still work out every matrix under it on every
   // frame; like this, whatever is out of sight can be skipped whole (see `show` in js/stations.js).
@@ -552,7 +687,8 @@ export function createWorld(areaRects, clear = [], { seaZ = null, south = true, 
   const undergrowth = makeUndergrowth(lowFirst(land(offRects(bushes, clear)), kept(flankBushes)), lowFirst(land(offRects(stones, clear)), kept(flankStones)));
   const blossom = makeFlowers(lowFirst(land(offRects(flowers, clear)), kept(flankFlowers), 3));
   scene.add(undergrowth, blossom);
-  if (seaZ != null) scene.add(makeCoast(map, seaZ, harbour));   // the beach, the harbour wall and the sea south of the coast row
+  if (seaZ != null) scene.add(makeCoast(map, seaZ, harbour, { island }));   // the beach, the harbour wall and the sea south of the coast row
+  if (seaZ != null && island) scene.add(makeIsland(island), makeIslandSea(island));   // and the island of Global Logistics across the strait, with the water around it
   const city = areaRects.filter(r => r.city);
   const cityRim = city.length ? makeCityEdge(city, clear, { south }) : null;
   if (cityRim) scene.add(cityRim);
@@ -581,6 +717,11 @@ export function createWorld(areaRects, clear = [], { seaZ = null, south = true, 
     // (js/view.js reads the same distance).
     const back = Math.max(1, dist / cameraFrame(aspect, 1).dist);
     scene.fog.near = 50 * back; scene.fog.far = 110 * back; camera.far = Math.max(250, 140 * back);
+    // The nearest thing the camera draws moves away with it. From above (js/game/overview.js) the camera stands some
+    // 500 m off; with the lens still starting half a metre before it, one step of the depth the picture is sorted by is
+    // 3 cm out there, more than the centimetre a yard's floor lies over the ground, and the grass showed through the
+    // floors in bands. At the usual distance nothing changes: half a metre, as it always was.
+    camera.near = 0.5 * back;
     camera.userData.fogFar = scene.fog.far;
     camera.fov = vFov;
     camera.aspect = aspect; camera.updateProjectionMatrix();

@@ -188,7 +188,7 @@ export function bankDue(company) {
 }
 
 /** How many materials the input pads of these machines still take. */
-const padRoom = sims => sims.reduce((n, s) => n + Math.max(0, s.inputCap - s.inputs) + (s.two ? Math.max(0, s.inputCap - s.inputs2) : 0), 0);
+const padRoom = sims => sims.reduce((n, s) => n + s.room(), 0);
 
 /**
  * What each `does` of the catalog does. For every entry:
@@ -881,9 +881,9 @@ export function applyReceipts(company, receipts, catalog, now) {
 export function fillMachines(sims) {
   let added = 0;
   for (const s of sims) {
-    const a = Math.max(0, s.inputCap - s.inputs);
-    s.inputs += a; added += a;
-    if (s.two) { const b = Math.max(0, s.inputCap - s.inputs2); s.inputs2 += b; added += b; }
+    // every pad of every material; a pad the player's hands filled past the cap keeps what it holds
+    const a = s.room();
+    s.counts = s.counts.map(c => Math.max(c, s.inputCap)); added += a;
   }
   return added;
 }

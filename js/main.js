@@ -13,7 +13,7 @@ import { Labels } from './labels.js';
 import { Fx } from './fx.js';
 import { Guide, Pulse } from './guide.js';
 import { Character } from './characters.js';
-import { Area, doorRect } from './area.js';
+import { Area, GATE_HALF } from './area.js';
 import { Hud } from './hud.js';
 import { Tutorial } from './tutorial.js';
 import { Economy } from './sim/economy.js';
@@ -21,7 +21,7 @@ import { Company } from './sim/company.js';
 import { Headquarters } from './hq.js';
 import { PRESTIGE } from './data/company.js';
 import { SITE } from './data/builds.js';
-import { AREAS, ITEMS, RECIPES, BASE_CAPACITY, allUpgrades, gateGeom } from './data/areas.js';
+import { AREAS, ITEMS, RECIPES, BASE_CAPACITY, allUpgrades, doorOf } from './data/areas.js';
 import { Settings } from './settings.js';
 import { Sfx } from './audio.js';
 import { Particles } from './particles.js';
@@ -82,7 +82,11 @@ class Game {
     // free of trees and of the city's buildings.
     const coast = AREAS.filter(a => a.location === 'region').map(a => a.bounds);
     this.seaZ = coast.length ? Math.max(...coast.map(r => r.maxZ)) : null;
-    const { scene, camera, updateCamera, sun, hemi, setDetail } = createWorld(AREAS.map(a => ({ ...a.bounds, city: a.location !== 'town' })), [SITE.plot, SITE.park], { seaZ: this.seaZ, south: !coast.length });
+    // The yards of Global Logistics lie on an island across the strait, reached by the bridge the Aircraft Factory's gate
+    // builds (js/area.js). The world is made of the mainland's yards, as before them, and the island is added to it.
+    const far = AREAS.filter(a => a.location === 'global').map(a => a.bounds);
+    const island = far.length ? { minX: Math.min(...far.map(r => r.minX)), maxX: Math.max(...far.map(r => r.maxX)), minZ: Math.min(...far.map(r => r.minZ)), maxZ: Math.max(...far.map(r => r.maxZ)) } : null;
+    const { scene, camera, updateCamera, sun, hemi, setDetail } = createWorld(AREAS.filter(a => a.location !== 'global').map(a => ({ ...a.bounds, city: a.location !== 'town' })), [SITE.plot, SITE.park], { seaZ: this.seaZ, south: !coast.length, island });
     this.scene = scene; this.camera = camera; this.updateCamera = updateCamera;
     scene.environment = skyLight(this.renderer);
     this.sun = sun;
@@ -119,11 +123,7 @@ class Game {
     this.doors = [];
     for (const a of this.areas) {
       const g = a.cfg.gate; if (!g) continue;
-      const gg = gateGeom(a.bounds, g);
-      this.doors.push({
-        a: a.id, b: g.next, gateId: 'gate:' + a.id, rect: doorRect(a.bounds, g),
-        pa: { x: gg.x - gg.nx * 1.2, z: gg.z - gg.nz * 1.2 }, pb: { x: gg.x + gg.nx * 1.2, z: gg.z + gg.nz * 1.2 },
-      });
+      this.doors.push({ a: a.id, b: g.next, gateId: 'gate:' + a.id, ...doorOf(a.bounds, g, GATE_HALF - 0.3) });   // a gate with a bridge: the door is its deck
     }
     for (const a of this.areas) this.econ.areaOpen(a.id) ? a.buildOpen() : a.buildLocked();
     // The building site (js/data/builds.js): the plot and what has been built on it, drawn as the company has it.

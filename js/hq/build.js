@@ -112,7 +112,13 @@ export class HqBuild {
           h('div', { class: 'hq-yards' }, ...yards.map(a => (econ.areaOpen(a.id)
             ? h('button', { class: 'hq-chip travel', 'data-key': 'go-' + a.id, 'aria-label': 'Travel to ' + a.name, onclick: () => { if (this.game.travel(a.id)) this.close(); }, text: a.name + ' ›' })
             : h('span', { class: 'hq-chip dim', text: a.name })))),
+          // a location with requirements (stage 5) says, before it opens, which of them are met
+          l.needs && !open ? h('ul', { class: 'hq-needs' }, ...l.needs.map(n => {
+            const met = n.yard ? c.built([n.yard]) === 1 : n.rank != null && c.rank >= n.rank;
+            return h('li', { class: met ? 'met' : '', text: (met ? 'Done: ' : 'Still to do: ') + n.text });
+          })) : null,
           note(open ? 'Tap an open yard to travel there.' : l.opens),
+          l.later ? h('div', { class: 'hq-yards' }, ...l.later.map(i => h('span', { class: 'hq-chip dim', text: i + ': coming later' }))) : null,
           l.market && open ? h('div', { class: 'hq-actions' }, this.button_('See the market', 'go-market-' + l.id, () => this.go('market'))) : null,
           // the ships take goods made in both locations of PORT, but they lie at the region's quay: the region's card leads to them
           l.id === 'region' && open ? h('div', { class: 'hq-actions' }, this.button_('See the port', 'go-port-' + l.id, () => this.go('port'))) : null);

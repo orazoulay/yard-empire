@@ -284,6 +284,22 @@ export const STORIES = {
     "aircraft": [
       "A small island wants its own air link to the mainland. It starts with {needs}.",
       "The mountain rescue team wants to reach the high villages faster. They asked for {needs}."
+    ],
+    "container": [
+      "A fruit farm across the sea wants its harvest to travel cool and dry. It is waiting for {needs}.",
+      "The harbour town is building a market out of old shipping boxes. It ordered {needs}."
+    ],
+    "wagon": [
+      "A mountain railway is taking timber down to the valley again. It needs {needs}.",
+      "The flour mill would rather send its sacks by rail than by road. It asked for {needs}."
+    ],
+    "airfreight": [
+      "A hospital far away needs medicine that cannot wait for a ship. It is counting on {needs}.",
+      "A flower grower sends her tulips abroad every morning. She booked {needs}."
+    ],
+    "worldbox": [
+      "A trading house is opening shops in four countries at once. It wants {needs}.",
+      "The world fair is filling a hall with goods from every corner of the map. It ordered {needs}."
     ]
   }
 };

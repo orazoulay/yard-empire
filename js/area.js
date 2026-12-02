@@ -8,7 +8,8 @@ import { buildFence, gatePaint } from './fences.js';
 import { GROUNDS, lookOf } from './data/looks.js';
 import { createStation, Plot } from './stations.js';
 import { Worker } from './characters.js';
-import { AREAS, gateGeom } from './data/areas.js';
+import { AREAS, gateGeom, doorOf } from './data/areas.js';
+import { buildBridge } from './gfx/bridge.js';
 import { addFenceLamps, dressYard, makeSignpost } from './scenery.js';
 import { wayAround, wearPaths } from './sim/yard.js';
 import { SITE } from './data/builds.js';
@@ -25,13 +26,8 @@ const ACROSS = { n: 's', s: 'n', w: 'e', e: 'w' };
 const SWING = 2.8;       // how far a gate leaf swings, in radians: most of the way round, to rest at a slant against the next yard's fence, clear of its posts
 const ARROW = { e: 'right', w: 'left', s: 'down', n: 'up' };   // which way a gate lies, as the camera sees it
 
-/** Door rectangle for a gate: spans the fence line, 1.6 deep on both sides. */
-export function doorRect(bounds, gate) {
-  const g = gateGeom(bounds, gate), t = GATE_HALF - 0.3, d = 1.6;
-  return g.nx !== 0
-    ? { minX: g.x - d, maxX: g.x + d, minZ: g.z - t, maxZ: g.z + t }
-    : { minX: g.x - t, maxX: g.x + t, minZ: g.z - d, maxZ: g.z + d };
-}
+/** Door rectangle for a gate: spans the fence line, 1.6 deep on both sides; with a bridge, all of its deck (doorOf, js/data/areas.js). */
+export function doorRect(bounds, gate) { return doorOf(bounds, gate, GATE_HALF - 0.3).rect; }
 
 export class Area {
   /** @param earlier  configs of the areas that unlock before this one (they already drew shared fences) */
@@ -158,6 +154,14 @@ export class Area {
     return q && side === 's' && q.z + DECK.to > b.maxZ ? [{ at: q.x, half: DECK.half + 0.1 }] : [];
   }
 
+  /**
+   * Where a bridge from an earlier yard lands on this side of the fence: [{ at, half }], or none. The yards on either
+   * end of a bridge do not touch, so the one it lands in fences that side itself, and leaves the opening.
+   */
+  landingGap(side) {
+    return this.earlier.filter(o => o.gate?.bridge && o.gate.next === this.id && ACROSS[o.gate.side] === side).map(o => ({ at: o.gate.at, half: GATE_HALF }));
+  }
+
   buildFence() {
     const b = this.bounds, g = this.cfg.gate;
     const ends = { n: [b.minX, b.minZ, b.maxX, b.minZ], s: [b.minX, b.maxZ, b.maxX, b.maxZ], w: [b.minX, b.minZ, b.minX, b.maxZ], e: [b.maxX, b.minZ, b.maxX, b.maxZ] };
@@ -167,7 +171,7 @@ export class Area {
       if (this.sharedWithEarlier(side)) continue;
       const [x1, z1, x2, z2] = ends[side];
       drawn.push({ side, x1, z1, x2, z2 });
-      runs.push(...fenceRuns([x1, z1, x2, z2], [g, way].filter(o => o && o.side === side).map(o => ({ at: o.at, half: o.half ?? GATE_HALF })).concat(this.quayGap(side))));
+      runs.push(...fenceRuns([x1, z1, x2, z2], [g, way].filter(o => o && o.side === side).map(o => ({ at: o.at, half: o.half ?? GATE_HALF })).concat(this.quayGap(side), this.landingGap(side))));
     }
     // rails, pickets, a wall, railings, mesh or glass: by the yard's look, or the player's Fence choice (bought with credits)
     this.fenceRuns = runs; this.fenceGroup = new THREE.Group(); this.group.add(this.fenceGroup);
@@ -199,6 +203,11 @@ export class Area {
       this.group.add(bar);
       // `out`: which way, along the gate's own depth, the next yard lies. The leaves swing that way, away from whoever paid.
       this.barrier = { leaves, sign, out: gg.nx + gg.nz, open: false };
+      // A gate over water builds a bridge: it stands once the gate is paid for (openGate), from this fence to the yard across.
+      if (g.bridge) {
+        this.bridge = buildBridge({ x: gg.x, z: gg.z }, { x: gg.x + gg.nx * g.bridge, z: gg.z + gg.nz * g.bridge });
+        this.bridge.visible = false; this.group.add(this.bridge);
+      }
 
       // the signpost beside it says where the gate leads; it stands on the fence line, so nobody walks into it
       const next = AREAS.find(a => a.id === g.next), along = GATE_HALF + 1.1;
@@ -293,6 +302,7 @@ export class Area {
     const gate = this.barrier;
     if (!gate || gate.open) return;
     gate.open = true;
+    if (this.bridge) this.bridge.visible = true;
     const pose = k => {
       const turn = SWING * (1 - Math.pow(1 - k, 3)) * gate.out;
       gate.leaves[0].rotation.y = -turn; gate.leaves[1].rotation.y = turn;

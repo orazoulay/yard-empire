@@ -147,6 +147,18 @@ const TRIM = { metal: 'chimney', gold: 'fine', gem: 'fine', glass: 'fine', barre
  * @param items     the ITEMS table
  * @param location  'town', 'city' or 'metropolis'
  */
+/**
+ * Where the piles of a machine's materials stand on its input pad (2.4 wide, centred at x -2.4 of the machine): one
+ * wide pile, two half piles, or up to four narrow ones, each on its own pallet. One and two are where they were before
+ * stage 5, to the centimetre. wide: the pallet; spread: how far the goods of the pile lie from its middle.
+ */
+export function pilesOf(n) {
+  if (n <= 1) return [{ x: -2.4, wide: 1.5, spread: 0.95 }];
+  if (n === 2) return [{ x: -2.95, wide: 1.04, spread: 0.5 }, { x: -1.85, wide: 1.04, spread: 0.5 }];
+  const step = 2.4 / n, wide = Math.round((step - 0.04) * 100) / 100;
+  return Array.from({ length: n }, (_, i) => ({ x: Math.round((-2.4 - 1.2 + step * (i + 0.5)) * 1000) / 1000, wide, spread: Math.round(wide * 0.45 * 100) / 100 }));
+}
+
 export function machineTraits(recipe, items, location = 'town') {
   const mesh = id => items[id]?.mesh || {};
   const out = mesh(recipe.output), input = mesh(recipe.input);

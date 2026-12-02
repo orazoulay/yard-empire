@@ -159,8 +159,9 @@ export function busiestMachine(stations, areaId) {
     const sim = v.station?.sim;
     if (v.area !== areaId || !sim) continue;
     const queued = sim.inputs + (sim.busy ? sim.recipe.inCount : 0);
-    const second = !sim.recipe.input2 || sim.busy || sim.inputs2 >= sim.recipe.inCount2;   // a two-material machine needs both
-    if (second && queued >= sim.recipe.inCount && queued > bestQueued) { best = v; bestQueued = queued; }
+    // a machine of more materials needs every one of them (a stand-in machine of the tests may have no list: it has one)
+    const rest = sim.busy || !sim.materials || sim.materials.slice(1).every(m => sim.holds(m) >= sim.batchOf(m));
+    if (rest && queued >= sim.recipe.inCount && queued > bestQueued) { best = v; bestQueued = queued; }
   }
   return best;
 }

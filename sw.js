@@ -6,7 +6,7 @@
 //
 // VERSION and PRECACHE are written by tools/make_precache.py: run it after adding, removing or changing a file
 // (tests/pwa.test.mjs fails when they are out of date). tools/make_site.py runs it on the folder it publishes.
-const VERSION = 'v364489146610';
+const VERSION = 'v33215032216';
 const SHELL = 'lumber-shell-' + VERSION;
 
 const PRECACHE = [
@@ -43,6 +43,7 @@ const PRECACHE = [
   'js/data/credits.js',
   'js/data/help.js',
   'js/data/looks.js',
+  'js/data/materials.js',
   'js/data/stories.js',
   'js/data/tuning.js',
   'js/engine/bake.js',
@@ -68,6 +69,7 @@ const PRECACHE = [
   'js/game/saving.js',
   'js/game/site.js',
   'js/game/store.js',
+  'js/gfx/bridge.js',
   'js/gfx/cityedge.js',
   'js/gfx/decor.js',
   'js/gfx/emblem.js',

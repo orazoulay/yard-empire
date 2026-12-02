@@ -118,6 +118,12 @@ export function advise(y) {
     return { kind: 'starved', problem: `The machines wait for ${what}: the building site comes first.`,
       fix: `The trucks leave the ${andList(y.siteHold)} for the stage that is being built. ${LET_RUN}`, go: 'construction' };
   }
+  // A yard of stage 5 that stands still because a running refit comes first (Company.refitHolds): the same. The building
+  // site is named before it: its switch stops more.
+  if (y.refitHold && (starved || (y.age >= ADVICE.window && y.profit < 0))) {
+    return { kind: 'starved', problem: `The machines wait for ${what}: the ship's refit comes first.`,
+      fix: 'The trucks leave the ship parts for the refit, and run again once it has them.', go: 'port' };
+  }
   // Machines starved of input: a truck route to buy, a worker to hire, or a supplier that can still grow.
   if (starved) {
     const problem = `The machines wait for ${what} more than half the time.`, r = y.routeIn;
