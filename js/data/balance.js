@@ -31,7 +31,11 @@ export const PRICES = {
   "container": 550000000,
   "wagon": 4400000000,
   "airfreight": 14000000000,
-  "worldbox": 36000000000
+  "worldbox": 36000000000,
+  "rocketfuel": 15000000000,
+  "rocketengine": 93000000000,
+  "rocketstage": 280000000000,
+  "payload": 890000000000
 };
 
 export const COSTS = {
@@ -229,5 +233,33 @@ export const COSTS = {
   "worldhub:speed": 3200000000000,
   "worldhub:proc2": 3600000000000,
   "worldhub:worker2": 4000000000000,
-  "worldhub:perk": 4500000000000
+  "worldhub:perk": 4500000000000,
+  "gate:worldhub": 6000000000000,
+  "fuelworks:proc1": 2400000000000,
+  "fuelworks:worker1": 3200000000000,
+  "fuelworks:speed": 3600000000000,
+  "fuelworks:proc2": 4000000000000,
+  "fuelworks:worker2": 4700000000000,
+  "fuelworks:perk": 5600000000000,
+  "gate:fuelworks": 8900000000000,
+  "enginetest:proc1": 3600000000000,
+  "enginetest:worker1": 4600000000000,
+  "enginetest:speed": 6600000000000,
+  "enginetest:proc2": 7400000000000,
+  "enginetest:worker2": 8300000000000,
+  "enginetest:perk": 9500000000000,
+  "gate:enginetest": 18000000000000,
+  "stagehall:proc1": 8300000000000,
+  "stagehall:worker1": 11000000000000,
+  "stagehall:speed": 14000000000000,
+  "stagehall:proc2": 16000000000000,
+  "stagehall:worker2": 20000000000000,
+  "stagehall:perk": 22000000000000,
+  "gate:stagehall": 49000000000000,
+  "payloadhall:proc1": 21000000000000,
+  "payloadhall:worker1": 24000000000000,
+  "payloadhall:speed": 47000000000000,
+  "payloadhall:proc2": 53000000000000,
+  "payloadhall:worker2": 59000000000000,
+  "payloadhall:perk": 66000000000000
 };

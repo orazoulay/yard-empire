@@ -83,6 +83,7 @@ export class CompanyChoresMethods {
     this.storeChores();   // the credits store: receipts applied once, and the extra workers (js/game/store.js)
     this.syncSite();   // cheap: it draws only when the picture changes: a stage finished, a build started, another twentieth of a stage arrived
     this.siteChores();
+    this.syncPad(); this.padChores();   // the spaceport's pad: its rocket as far as the stages are done, and its sign
     this.hud.setMotivation(parkView(this.company));   // the chip in the top bar: it writes only when the state or the level changed
     const c = this.company, event = c.eventNow();
     if ((event?.id || '') !== this.shownEvent) {   // say so when an event starts, and once when the game opens during one
@@ -121,6 +122,8 @@ export class CompanyChoresMethods {
     } else if (kind === 'sell') this.hq.toast(`Sold from the warehouse: +$${fmt(result)}`);
     else if (kind === 'build') this.hq.toast(`Building started: ${result.name}`);
     else if (kind === 'send') this.hq.toast(`Sent to the site: ${fmt(result)} goods`);
+    else if (kind === 'mission') this.hq.toast(`Mission started: ${result.name}`);   // the Spaceport tab (js/hq/spaceport.js)
+    else if (kind === 'padsend') this.hq.toast(`Sent to the pad: ${fmt(result)} parts`);
     else if (kind === 'sail') this.hq.toast('Your ship has sailed');   // the Port tab (js/hq/port.js); 'send' is the building site's
     else if (kind === 'unload') { this.hud.bumpCash(); this.hq.toast(`Unloaded: +$${fmt(result)}`); }
     else if (kind === 'refit') this.hq.toast('The refit has begun');

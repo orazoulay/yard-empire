@@ -300,6 +300,22 @@ export const STORIES = {
     "worldbox": [
       "A trading house is opening shops in four countries at once. It wants {needs}.",
       "The world fair is filling a hall with goods from every corner of the map. It ordered {needs}."
+    ],
+    "rocketfuel": [
+      "A launch company is filling its tanks for a test it has waited years for. It ordered {needs}.",
+      "The island's fuel farm ran dry before the countdown. It asked for {needs}."
+    ],
+    "rocketengine": [
+      "A small team has built a rocket in a barn and still needs something to push it. It wants {needs}.",
+      "An old test stand is being rebuilt, and the engineers cannot start without {needs}."
+    ],
+    "rocketstage": [
+      "A space agency is stacking its next vehicle and is one piece short. It booked {needs}.",
+      "A university club promised a rocket by spring. It ordered {needs}."
+    ],
+    "payload": [
+      "A weather service wants a new eye in the sky before the storm season. It is counting on {needs}.",
+      "A telescope team has waited ten years for its ride to orbit. It ordered {needs}."
     ]
   }
 };

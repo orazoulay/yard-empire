@@ -4,7 +4,12 @@
 import * as THREE from 'three';
 import { overviewBlend } from '../sim/yard.js';
 
-const _focus = new THREE.Vector3(), _to = new THREE.Vector3();   // used again every frame: the camera makes no garbage
+const _focus = new THREE.Vector3(), _to = new THREE.Vector3(), _look = new THREE.Vector3(), _eye = new THREE.Vector3();   // used again every frame: the camera makes no garbage
+// The air a launch climbs into: the game's air is the grass's green (js/sky.js), which seen from the side over the far
+// ground is a green wall behind the rocket; while the camera follows a launch it turns toward a sky's blue, darker at
+// night. js/sky.js paints the air afresh every frame before the camera moves, so however the follow ends, the air is
+// the game's own again in the next frame.
+const AIR_UP = new THREE.Color(0x9fd2f2), AIR_UP_NIGHT = new THREE.Color(0x2c4470), _air = new THREE.Color();
 // From above (js/game/overview.js) a worker or a customer is a few pixels tall: what reaches no further than this from
 // its spot (js/characters.js asks with 3.5, js/customers.js with 3) is neither drawn nor animated there. Measured with
 // every yard open, in a headless Chrome at phone size: about 670 of the 3200 draws of the view from above, a fifth of
@@ -66,7 +71,8 @@ export class CameraMethods {
     lead.x += (vx * ahead - lead.x) * ease; lead.z += (vz * ahead - lead.z) * ease;
     // A yard may ask the camera to look a little past the player (the Port: out to its quay and the ship); walking in or
     // out eases it like the look-ahead, and the view from above and a reveal take it away with the rest of the focus.
-    const view = easeView(this.camView ||= { x: 0, z: 0 }, viewOf(this.playerArea?.cfg), ease);
+    // In the Payload Hall, near its south fence, it looks out over the fence to the spaceport's pad (js/game/spaceport.js, padLook).
+    const view = easeView(this.camView ||= { x: 0, z: 0 }, this.padLook(p) || viewOf(this.playerArea?.cfg), ease);
     const focus = _focus.set(p.pos.x + lead.x + view.x, 0, p.pos.z + lead.z + view.z);
     // Zoomed out past the usual limit, the camera leaves the player for the middle of the company, all the way at the
     // zoom where every open yard fits (js/sim/yard.js, overviewBlend). this.far says the view is from above: the labels
@@ -76,16 +82,36 @@ export class CameraMethods {
     if (k > 0) { focus.lerp(_to.set(over.box.cx, 0, over.box.cz), k); zoom *= 1 + (1 / this.camZoom - 1) * k; }
     this.setFar(k > 0.35);
     this.labels.zoom = own;   // past twice the usual distance the small labels step aside (js/sim/yard.js, labelView)
+    let follow = null, fk = 0;
     if (this.reveal) {
       const r = this.reveal; r.t += dt;
       const x = r.t / r.dur, k = smooth(0, 0.25, x) * (1 - smooth(0.78, 1, x));
       focus.lerp(_to.set(r.target.x, 0, r.target.z), k);
       zoom = this.camZoom * own + (r.zoom ?? 0.55) * k;   // how far the camera pulls back: a yard fits with 0.55, the building site asks for more on a wide screen
+      if (r.follow) { follow = r.follow(); fk = k; }   // a launch: the camera follows the rocket up (js/game/spaceport.js), and comes back with the rest of the reveal
       if (r.t >= r.dur) this.reveal = null;
       this.camFocus.copy(focus);
     } else {
       this.camFocus.lerp(focus, 1 - Math.exp(-dt * 5));
     }
     this.updateCamera(this.camFocus, innerWidth / innerHeight, zoom);
+    if (follow && fk > 0) {
+      // The camera of the launch (js/sim/rocket.js, followView): south of the pad and back, looking north at the middle
+      // of the pad and the climb, less steeply down the higher the rocket is; eased from the game's own view by the
+      // reveal's k. The air thickens with the distance from the camera, which is further from the pad now: the fog and
+      // the far plane are pushed back by as much.
+      const c = this.camera, look = _look.set(this.camFocus.x, 0, this.camFocus.z - 1.5), base = c.position.distanceTo(look);
+      _eye.set(follow.x, follow.lookY + follow.dist * Math.sin(follow.pitch), follow.z + follow.dist * Math.cos(follow.pitch));
+      c.position.lerp(_eye, fk);
+      look.lerp(_to.set(follow.x, follow.lookY, follow.z), fk);
+      c.lookAt(look);
+      const more = Math.max(0, c.position.distanceTo(_to.set(follow.x, 0, follow.z)) - base), fog = this.scene.fog;   // as far as the pad is now
+      fog.near += more; fog.far += more; c.far += more; c.userData.fogFar = fog.far;
+      fog.color.lerp(_air.copy(AIR_UP).lerp(AIR_UP_NIGHT, this.sky?.night || 0), fk * 0.9); this.scene.background?.copy(fog.color);
+      c.updateProjectionMatrix(); c.updateMatrixWorld();
+    }
+    // the labels fade out while the camera follows a launch: seen from the side, the yards' far up the screen pile up over the climb
+    const shown = follow ? Math.round((1 - fk) * 10) / 10 : 1;
+    if (shown !== this.labelsShown) { this.labelsShown = shown; this.labels.container.style.opacity = shown >= 1 ? '' : String(shown); }
   }
 }

@@ -43,7 +43,12 @@ export class ObjectiveMethods {
     }
     // a plot that can be paid; a gate that needs a rank takes no money (Economy.lockOf), so the arrow never leads there
     const plots = this.areas.filter(a => a.open && a.plot && this.econ.cash >= this.econ.remaining(a.plot.upgrade.id) && !this.econ.lockOf(a.plot.upgrade.id)).map(a => a.plot).sort(byDist);
+    // The spaceport gate is such a plot: once the World Hub is fully built and the money is there, the arrow leads to
+    // it, as it leads to the bridge. Then, while a mission can be started and none runs, it leads to the pad's spot in
+    // the Payload Hall, where the Spaceport tab opens (js/game/spaceport.js).
     if (plots[0]) return { mode: 'pay', plot: plots[0], zone: plots[0] };
+    const pad = this.padObjective();
+    if (pad) return pad;
     // What a worker of this yard would fetch; if this yard has nothing to do (its supplier
     // next door is empty), fall back to the job of the yard before it, and so on.
     const claims = this.claims();   // the arrow does not send you after goods a worker is already fetching
@@ -65,6 +70,7 @@ export class ObjectiveMethods {
   describe(o) {
     if (!o) return { symbol: 'check', text: 'All done here' };
     if (o.mode === 'pay') return { symbol: EFFECT_ICON[o.plot.upgrade.effect.type] || 'upgrade', text: purchaseName(o.plot.upgrade.label).action };
+    if (o.mode === 'pad') return { symbol: 'spaceport', text: `Start the ${o.mission.name}` };
     const it = ITEMS[o.item];
     if (o.mode === 'take') return { symbol: 'collect', text: 'Collect ' + it.label };
     if (o.station.type === 'quay') return { symbol: 'deliver', text: `Bring ${it.label} to the ship` };   // it goes into a ship's hold, not sold

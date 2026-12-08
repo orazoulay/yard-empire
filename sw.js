@@ -6,7 +6,7 @@
 //
 // VERSION and PRECACHE are written by tools/make_precache.py: run it after adding, removing or changing a file
 // (tests/pwa.test.mjs fails when they are out of date). tools/make_site.py runs it on the folder it publishes.
-const VERSION = 'v16562575622';
+const VERSION = 'v1093283639200';
 const SHELL = 'lumber-shell-' + VERSION;
 
 const PRECACHE = [
@@ -44,6 +44,7 @@ const PRECACHE = [
   'js/data/help.js',
   'js/data/looks.js',
   'js/data/materials.js',
+  'js/data/missions.js',
   'js/data/stories.js',
   'js/data/tuning.js',
   'js/engine/bake.js',
@@ -68,6 +69,7 @@ const PRECACHE = [
   'js/game/overview.js',
   'js/game/saving.js',
   'js/game/site.js',
+  'js/game/spaceport.js',
   'js/game/store.js',
   'js/gfx/bridge.js',
   'js/gfx/cityedge.js',
@@ -76,6 +78,7 @@ const PRECACHE = [
   'js/gfx/harbour.js',
   'js/gfx/kit.js',
   'js/gfx/lamps.js',
+  'js/gfx/launchsite.js',
   'js/gfx/machines.js',
   'js/gfx/products.js',
   'js/gfx/props.js',
@@ -102,6 +105,7 @@ const PRECACHE = [
   'js/hq/port.js',
   'js/hq/records.js',
   'js/hq/research.js',
+  'js/hq/spaceport.js',
   'js/hud.js',
   'js/icons.js',
   'js/input.js',
@@ -118,6 +122,7 @@ const PRECACHE = [
   'js/pwa-detect.js',
   'js/pwa.js',
   'js/ranking-ui.js',
+  'js/rocket.js',
   'js/scenery.js',
   'js/settings-logic.js',
   'js/settings.js',
@@ -138,8 +143,10 @@ const PRECACHE = [
   'js/sim/port.js',
   'js/sim/processor.js',
   'js/sim/ranking.js',
+  'js/sim/rocket.js',
   'js/sim/series.js',
   'js/sim/site.js',
+  'js/sim/spaceport.js',
   'js/sim/store.js',
   'js/sim/stories.js',
   'js/sim/sync.js',

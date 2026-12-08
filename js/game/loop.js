@@ -123,6 +123,7 @@ export class LoopMethods {
     this.sky.update(dt, this.camFocus, this.zoom.value); this.sfx.rain(this.sky.rain);
     this.life.update(dt, this.paused);
     this.parkFrame(dt);   // the picture of an activity at the Workers' Park, while one shows
+    this.padFrame(dt);    // and a launch at the spaceport, while one is counted down or climbs
 
     // yard interface: the carry bubble, the labels in the yard, the income and save status, being shown the way
     this.ui.frame(dt);

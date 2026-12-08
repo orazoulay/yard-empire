@@ -78,8 +78,9 @@ export class FeedbackMethods {
     const sale = this.company.sale(item, shop.area, mine), price = sale.price;
     // Pay for time away is measured at the normal price, not the market's: leaving at a high price must not pay it for hours.
     const normal = this.econ.price(item);
-    shop.showSale(item, ch, !sale.stocked);   // the item slides over the counter; a coin jumps out of the till when it was paid for
-    if (sale.stocked) {
+    const paid = !sale.stocked || !!sale.space;   // a part that goes to the spaceport is paid its price as it comes (Company.sale), so it is shown as a sale
+    shop.showSale(item, ch, paid);   // the item slides over the counter; a coin jumps out of the till when it was paid for
+    if (!paid) {
       if (mine) { this.fx.sum('stored', head.clone().add(new THREE.Vector3(0.8, 0.6, 0)), 1); this.sfx.drop(); this.settings.buzz(6); }
       else this.meter.add(normal);   // what workers bring in counts toward the pay for time away, sold or stocked
       return;
@@ -88,7 +89,7 @@ export class FeedbackMethods {
     this.life.sold(shop);   // now and then a customer comes for what was sold
     if (mine) {
       this.fx.money(head, () => this.hud.bumpCash());
-      this.fx.sum('cash', head.clone().add(new THREE.Vector3(0.8, 0.6, 0)), price);   // yard interface: sales in a row add up to one number
+      this.fx.sum('cash', head.clone().add(new THREE.Vector3(0.8, 0.6, 0)), sale.space ? sale.cash : price);   // yard interface: sales in a row add up to one number
       this.sfx.cash(); this.settings.buzz(8);
     } else {
       this.meter.add(normal);   // only worker sales count toward offline earnings
@@ -164,6 +165,14 @@ export class FeedbackMethods {
         // the Workers' Park starts the meter: one line more, and the way to its card
         if (e.build.id === 'park') Object.assign(card, { desc: card.desc + '\nYour workers now have a Motivation meter. Work wears it; the park lifts it.', ...this.parkButton() });
         this.hud.setCash(this.econ.cash); this.hud.bumpCash(); this.showSite(false);
+      } else if (e.type === 'missionStage') {   // the spaceport (js/sim/spaceport.js): a stage of the mission has its parts, and the rocket grows
+        card = { symbol: 'spaceport', title: e.stage.done, desc: `${e.mission.name}: stage ${e.index + 1} of ${e.mission.stages.length} is finished`, kicker: 'Spaceport' };
+        this.syncPad();
+        if (this.onIsland) this.showPad(false);   // shown to a player on the island; from the mainland the card says it
+      } else if (e.type === 'launch') {   // the last stage has its parts: the launch is paid now, and the rocket lifts off after its count
+        // its card and its confetti come at liftoff, ten seconds on (js/game/spaceport.js, liftoffNow)
+        this.hud.setCash(this.econ.cash); this.hud.bumpCash();
+        this.startLaunch(e);
       } else if (e.type === 'motivation') {   // worker motivation fell to a lower state (Company.wearBy): told on the way down only
         if (MOTIVATION_CARDS[e.state]) card = { ...MOTIVATION_CARDS[e.state], kicker: 'Motivation', ...this.parkButton() };
       } else if (e.type === 'activity') {   // an activity was held at the Workers' Park (Company.buyActivity)

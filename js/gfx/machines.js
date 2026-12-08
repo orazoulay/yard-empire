@@ -21,8 +21,9 @@ import { moving } from '../engine/bake.js';
 import { shade } from '../models.js';
 import {
   INK, STEEL, BRASS, PANEL, GLASS, GEO, hot, put, block, rod, part, pivot, rig, smokes,
-  pipe, tank, chimney, motor, cabinet, gauge, frame, hazard, roller, wheel, pile, glowing, robotArm,
+  pipe, tank, chimney, motor, cabinet, gauge, frame, hazard, roller, wheel, pile, glowing, robotArm, flameMaterials,
 } from './kit.js';
+import { shape } from '../engine/materials.js';
 
 const TAU = Math.PI * 2;
 /** One product as a model on a machine, `k` times its size, standing at (x, y, z). */
@@ -866,6 +867,226 @@ const MACHINES = {
       fit: { hopper: [-2.4, 1.1, 0.4], feed: 0.9, neon: [0.98, 0.65, 4.0, -0.1] },
     };
   },
+
+  // ---------------------------------------------------------------- the Space Industry
+  /**
+   * A rocket fuel plant: a freight wagon in a tipper on the left, a mixing vessel with its stirrer turning on top, a
+   * round cold tank on legs that breathes white vapour, and a filling arm that tops up a fuel bottle on the right.
+   */
+  fuelmix(g, c) {
+    plinth(g, INK.concrete, 0.22);
+    hazard(g, 6.2, 0, 0.11, 1.165, 0.14, 18);
+    // the wagon in its tipper, on a short rail
+    for (const x of [-2.75, -2.35, -1.95, -1.55]) block(g, 0.12, 0.05, 0.8, INK.walnut, x, 0.245, -0.45);
+    for (const z of [-0.67, -0.23]) block(g, 1.6, 0.06, 0.07, INK.steel, -2.15, 0.3, z, STEEL);
+    frame(g, 1.55, 1.75, 1.05, c.accent, -2.15, 0.22, -0.45, { post: 0.1 });
+    pile(g, 'wagon', [[-2.15, 0.33, -0.45, 0, 1.45]]);
+    block(g, 0.3, 0.3, 0.9, INK.iron, -1.2, 0.37, -0.45);   // the chute from the tipper to the mixer
+    // the mixing vessel: white, frosted at its foot, two orange bands, a ladder, the stirrer's motor on its dome
+    const vx = -0.55, vz = -0.5;
+    rod(g, 0.72, 0.4, INK.iron, vx, 0.42, vz, 'y', undefined, 16, 0.78);
+    rod(g, 0.7, 2.2, c.body, vx, 1.72, vz, 'y', undefined, 18);
+    rod(g, 0.715, 0.45, 0xd6eefc, vx, 0.9, vz, 'y', undefined, 18);
+    for (const y of [1.55, 2.45]) rod(g, 0.72, 0.14, c.accent, vx, y, vz, 'y', undefined, 18);
+    part(g, GEO.dome(0.7, 18), c.body, vx, 2.82, vz).scale.y = 0.45;
+    for (const s of [-1, 1]) block(g, 0.035, 2.4, 0.035, INK.iron, vx + 0.73, 1.6, vz + s * 0.13);
+    for (let y = 0.6; y < 2.8; y += 0.3) block(g, 0.035, 0.03, 0.26, INK.iron, vx + 0.73, y, vz);
+    block(g, 0.42, 0.34, 0.42, c.accent, vx, 3.27, vz, { round: 0.04 });
+    rod(g, 0.12, 0.3, INK.iron, vx, 3.55, vz, 'y', undefined, 10);
+    const stir = pivot(g, vx, 3.72, vz);
+    block(stir, 0.9, 0.06, 0.1, INK.hazard, 0, 0, 0);
+    rod(stir, 0.08, 0.1, INK.dark, 0, 0, 0, 'y', undefined, 8);
+    rig(stir);
+    // the cold tank: a white ball on four legs with an orange belt, and its vent
+    const tx = 1.55, tz = -0.55, ty = 2.0;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.12, ty, 0.12, INK.iron, tx + sx * 0.55, 0.22 + ty / 2, tz + sz * 0.55);
+    for (const s of [-1, 1]) block(g, 1.2, 0.08, 0.08, INK.iron, tx, 0.9, tz + s * 0.55);
+    part(g, GEO.ball(0.9, 18), INK.white, tx, ty + 0.22, tz);
+    part(g, GEO.ring(0.9, 0.06, 24), c.accent, tx, ty + 0.22, tz).rotation.x = Math.PI / 2;
+    rod(g, 0.06, 1.4, INK.steel, tx + 0.45, ty + 1.3, tz - 0.35, 'y', STEEL, 8);
+    rod(g, 0.1, 0.12, c.accent, tx + 0.45, ty + 2.04, tz - 0.35, 'y', undefined, 8);
+    smokes(g, tx + 0.45, ty + 2.2, tz - 0.35, { size: 0.32, color: 0xf2f8ff });
+    pipe(g, [[vx + 0.68, 1.3, vz], [tx - 0.3, 1.3, vz], [tx - 0.3, 1.6, vz]], 0.08, c.accent);
+    // the filling arm over the bottle at the right
+    rod(g, 0.07, 1.9, INK.iron, 2.75, 1.17, 0.45, 'y', undefined, 8);
+    block(g, 0.9, 0.12, 0.12, INK.iron, 2.4, 2.1, 0.45);
+    pipe(g, [[tx + 0.8, 2.25, tz], [2.75, 2.25, tz], [2.75, 2.25, 0.45]], 0.05, INK.steel, STEEL);
+    const nozzle = pivot(g, 2.05, 2.0, 0.45);
+    rod(nozzle, 0.06, 0.55, INK.steel, 0, -0.28, 0, 'y', STEEL, 8);
+    rod(nozzle, 0.1, 0.1, c.accent, 0, -0.06, 0, 'y', undefined, 8);
+    rig(nozzle);
+    rod(g, 0.36, 0.06, INK.iron, 2.05, 0.25, 0.45, 'y', undefined, 14);
+    pile(g, 'rocketfuel', [[2.05, 0.28, 0.45, 0.4, 1.25]]);
+    const valve = wheel(g, 0.17, 0xe0452f, 0.35, 1.3, vz + 0.18, { spokes: 3, tube: 0.03, hub: 0.04, o: {} });
+    cabinet(g, INK.white, -2.55, 0.22, -1.2, { w: 0.6, h: 0.95, d: 0.35, screen: 0xffe2c8, glow: c.accent });
+    return {
+      animate(t, dt, power) {
+        stir.rotation.y += dt * 3; valve.rotation.z += dt * 2;
+        nozzle.position.y = power < 0.05 ? 2.0 : 2.0 - 0.18 * tri(t, 1.3);
+      },
+      fit: { hopper: [-2.4, 1.3, -0.6], feed: 0.95, neon: [0.11, 1.17, 6.0] },
+    };
+  },
+  /**
+   * An engine test stand: a rocket engine lying in an orange thrust frame, its bell turned to a steel blast
+   * deflector, firing (a flame that flickers) while it works; propellant tanks behind it and a hut with a window.
+   */
+  testbed(g, c) {
+    plinth(g, INK.concrete, 0.25);
+    block(g, 3.2, 0.03, 1.4, 0x6f6a64, 1.15, 0.265, -0.25);                                       // the scorched floor before the deflector
+    // the thrust block and the frame that holds the engine
+    block(g, 0.85, 2.3, 1.9, 0xa7a29a, -2.5, 1.4, -0.35, { round: 0.06 });
+    hazard(g, 0.85, -2.5, 2.45, 0.61, 0.16, 4);
+    frame(g, 1.3, 2.5, 1.5, c.accent, -1.45, 0.25, -0.3, { post: 0.16 });
+    for (const s of [-1, 1]) block(g, 1.3, 0.12, 0.12, c.accent, -1.45, 1.05, -0.3 + s * 0.69);
+    // the engine, which gimbals a little while it fires: the chamber, the turbopump and the bell, opening to the right
+    const engine = pivot(g, -1.5, 1.55, -0.3);
+    rod(engine, 0.3, 0.6, INK.steel, 0, 0, 0, 'x', STEEL, 14);
+    block(engine, 0.45, 0.4, 0.4, c.accent, -0.1, 0.42, 0, { round: 0.05 });
+    pipe(engine, [[-0.25, 0.4, 0.15], [-0.25, 0.4, 0.38], [0.35, 0.05, 0.38], [0.5, 0, 0.3]], 0.045, INK.copper);
+    rod(engine, 0.2, 1.3, c.body, 0.95, 0, 0, 'x', { metalness: 0.55, roughness: 0.35 }, 18, 0.66);
+    part(engine, GEO.ring(0.66, 0.05, 22), INK.copper, 1.6, 0, 0).rotation.y = Math.PI / 2;
+    rig(engine);
+    // the flame, lit only while it works: the rocket's three layers (a white-hot core, the orange flame, a red glow
+    // round it) in the same shared materials, open cones pointing away from the bell
+    const flame = pivot(engine, 1.62, 0, 0), fm = flameMaterials();
+    const cone = (name, r, len, seg) => shape(`testbed-flame|${name}`, () => new THREE.ConeGeometry(r, len, seg, 1, true).rotateZ(-Math.PI / 2).translate(len / 2, 0, 0));
+    for (const [name, r, len, seg, mat, order] of [['glow', 0.64, 2.3, 12, fm.glow, 4], ['mid', 0.46, 1.75, 12, fm.mid, 3], ['core', 0.27, 0.85, 10, fm.core, 2]]) {
+      const o = put(flame, new THREE.Mesh(cone(name, r, len, seg), mat)); o.renderOrder = order; o.castShadow = false;
+    }
+    moving(flame); flame.visible = false;
+    // the blast deflector: a dark steel scoop that throws the flame up, and its water pipe
+    const scoop = block(g, 0.3, 2.0, 1.7, INK.iron, 2.55, 1.1, -0.3); scoop.rotation.z = 0.42;
+    block(g, 0.8, 0.5, 1.8, 0x6f7780, 2.75, 0.5, -0.3);
+    pipe(g, [[3.05, 0.4, 0.7], [3.05, 2.05, 0.7], [2.35, 2.05, 0.7]], 0.06, INK.water);
+    smokes(g, 2.6, 2.4, -0.3, { size: 0.55, color: 0xf2f2f2 });
+    // the propellant tanks behind, piped to the engine
+    tank(g, 0.36, 1.7, INK.white, -0.35, 0.25, -1.05, { band: c.accent, bands: [0.25, 0.75], cap: 0.4 });
+    tank(g, 0.36, 1.7, 0xdde6ee, 0.55, 0.25, -1.05, { band: c.accent, bands: [0.25, 0.75], cap: 0.4 });
+    pipe(g, [[-0.35, 1.2, -0.7], [-0.35, 1.2, -0.6], [-1.2, 1.9, -0.55]], 0.05, c.accent);
+    pipe(g, [[0.55, 1.4, -0.7], [0.55, 2.2, -0.6], [-1.3, 2.2, -0.45]], 0.05, INK.steel, STEEL);
+    // the instrument hut, a camera on a mast and the warning lamp
+    block(g, 0.9, 0.9, 0.75, INK.white, 1.75, 0.7, -0.95, { round: 0.05 });
+    block(g, 1.0, 0.08, 0.85, c.body, 1.75, 1.19, -0.95);
+    lit(block(g, 0.6, 0.26, 0.03, 0x2c4a66, 1.75, 0.85, -0.56, { map: null }), 0xffd27a, 0.25);
+    rod(g, 0.04, 1.8, INK.iron, 2.4, 1.15, 0.9, 'y', undefined, 6);
+    block(g, 0.22, 0.16, 0.3, INK.dark, 2.4, 2.1, 0.85);
+    const beacon = new THREE.Mesh(GEO.ball(0.09, 8), hot(0xff5a2a)); put(g, beacon, -2.5, 2.68, -0.35); moving(beacon);
+    return {
+      animate(t, dt, power) {
+        const on = power > 0.1;
+        flame.visible = on;
+        if (on) { const s = 0.85 + 0.15 * Math.sin(t * 31) + 0.1 * Math.sin(t * 13); flame.scale.set(s, 1 + 0.06 * Math.sin(t * 23), 1 + 0.06 * Math.sin(t * 23)); }
+        engine.rotation.y = on ? 0.035 * Math.sin(t * 1.7) : 0;
+        engine.rotation.z = on ? 0.025 * Math.sin(t * 2.3) : 0;
+        beacon.material.color.setHex(on && Math.sin(t * 8) > 0 ? 0xff5a2a : 0x6b2a1a);
+      },
+      fit: { hopper: [-2.55, 2.55, -0.35], feed: 1.0, neon: [0.22, 1.14, 6.0] },
+    };
+  },
+  /**
+   * A stage assembly line: a rocket stage lying on blue cradles turns slowly while a robot welds it, an engine on a
+   * dolly is pushed up to its end, and a crane runs along the blue gantry overhead.
+   */
+  stageline(g, c) {
+    plinth(g, 0xd5dce4, 0.18);
+    block(g, 6.3, 0.012, 0.1, c.accent, 0, 0.186, 1.0);
+    // the gantry: four blue legs, two beams along the line, a bridge with a hoist that runs on them
+    for (const x of [-2.9, 2.9]) for (const z of [-1.2, 0.85]) block(g, 0.18, 3.1, 0.18, c.accent, x, 1.73, z);
+    for (const z of [-1.2, 0.85]) block(g, 6.0, 0.24, 0.22, c.accent, 0, 3.4, z);
+    hazard(g, 5.4, 0, 3.4, 0.97, 0.12, 16);
+    const bridge = pivot(g, 0, 3.2, -0.18);
+    block(bridge, 0.3, 0.26, 2.3, INK.hazard, 0, 0, 0);
+    block(bridge, 0.42, 0.26, 0.38, INK.iron, 0, -0.18, 0.1);
+    rod(bridge, 0.015, 0.9, INK.dark, 0, -0.75, 0.1, 'y', undefined, 4);
+    block(bridge, 0.3, 0.16, 0.24, INK.hazard, 0, -1.2, 0.1);
+    rig(bridge);
+    // the stage on its cradles: white, black bands at both ends, a blue and a red ring; it turns as it is welded
+    for (const x of [-0.75, 1.45]) {
+      block(g, 0.5, 0.55, 1.5, c.accent, x, 0.455, -0.2);
+      for (const s of [-1, 1]) rod(g, 0.11, 0.3, INK.steel, x, 0.78, -0.2 + s * 0.42, 'x', STEEL, 10);
+    }
+    const stage = pivot(g, 0.35, 1.38, -0.2);
+    rod(stage, 0.6, 3.2, c.body, 0, 0, 0, 'x', undefined, 20);
+    for (const x of [-1.5, 1.5]) rod(stage, 0.615, 0.2, INK.dark, x, 0, 0, 'x', undefined, 20);
+    rod(stage, 0.615, 0.22, c.accent, -0.5, 0, 0, 'x', undefined, 20);
+    rod(stage, 0.615, 0.14, 0xd63a2f, 0.55, 0, 0, 'x', undefined, 20);
+    block(stage, 2.2, 0.08, 0.03, c.accent, 0.2, 0.35, 0.5);   // a stripe along it, to see it turn
+    rod(stage, 0.5, 0.06, 0xe6eaee, 1.62, 0, 0, 'x', undefined, 20);
+    rig(stage);
+    // the engine on its dolly, pushed up to the stage's end
+    const dolly = pivot(g, -2.05, 0.18, -0.2);
+    block(dolly, 0.9, 0.22, 0.9, INK.iron, 0, 0.2, 0);
+    for (const s of [-1, 1]) rod(dolly, 0.1, 0.08, INK.rubber, 0, 0.1, s * 0.4, 'z', undefined, 10);
+    block(dolly, 0.2, 0.8, 0.3, c.accent, 0.1, 0.7, 0);
+    rod(dolly, 0.48, 0.7, 0x3c4149, -0.1, 1.2, 0, 'x', { metalness: 0.55, roughness: 0.35 }, 16, 0.2);
+    rod(dolly, 0.2, 0.3, INK.steel, 0.4, 1.2, 0, 'x', STEEL, 12);
+    part(dolly, GEO.ring(0.48, 0.035, 18), INK.copper, -0.45, 1.2, 0).rotation.y = Math.PI / 2;
+    rig(dolly);
+    // the welding robot behind the stage, and containers of parts at the left
+    const arm = robotArm(g, INK.white, 0.35, 0.18, -1.05, { upper: 0.95, fore: 0.85, tool: 'weld', face: -Math.PI / 2 });
+    pile(g, 'container', [[-2.2, 0.18, -1.05, 0, 1.1]]);
+    cabinet(g, INK.white, 2.4, 0.18, -0.95, { w: 0.6, h: 1.0, d: 0.4, screen: 0xbfe0ff, glow: c.accent });
+    return {
+      animate(t, dt, power) {
+        stage.rotation.x += dt * 0.4;
+        bridge.position.x = 1.6 * Math.sin(t * 0.45);
+        dolly.position.x = power < 0.05 ? -2.05 : -2.05 + 0.12 * tri(t, 0.9);
+        const k = tri(t, 1.3);
+        arm.pose(0.3 * Math.sin(t * 0.8), 0.6 + 0.25 * k, 0.9 + 0.2 * k, 0.5);
+      },
+      fit: { hopper: [-2.55, 1.3, -1.05], feed: 1.0, neon: [0.12, 1.19, 6.0] },
+    };
+  },
+  /**
+   * A payload clean room: navy walls with filters along the top, a low glass screen in front, and inside a satellite
+   * in gold foil turning on a table while a robot fits it; half a fairing stands ready at the back.
+   */
+  payloadbay(g, c) {
+    plinth(g, 0xe9edf2, 0.18);
+    block(g, 4.9, 0.012, 1.95, 0xf6f8fa, 0, 0.186, -0.35);
+    // the room: a back wall and two side walls in a clean room's pale grey, on a navy base and under a navy cap, a
+    // navy line along them (the navy and the gold are the shop's), filter units on the back wall's top
+    const WALL = 0xe3e8ee;
+    block(g, 4.9, 2.6, 0.16, WALL, 0, 1.48, -1.32, PANEL());
+    for (const s of [-1, 1]) block(g, 0.16, 2.6, 1.95, WALL, s * 2.37, 1.48, -0.35, PANEL());
+    block(g, 4.94, 0.34, 0.2, c.body, 0, 0.35, -1.32);
+    for (const s of [-1, 1]) block(g, 0.2, 0.34, 1.97, c.body, s * 2.37, 0.35, -0.35);
+    block(g, 4.96, 0.12, 0.22, c.body, 0, 2.8, -1.32);
+    for (const s of [-1, 1]) block(g, 0.22, 0.12, 1.97, c.body, s * 2.37, 2.8, -0.35);
+    block(g, 4.92, 0.08, 0.04, c.body, 0, 2.3, -1.22);
+    for (const s of [-1, 1]) block(g, 0.04, 0.08, 1.9, c.body, s * 2.28, 2.3, -0.35);
+    for (const x of [-1.6, -0.55, 0.5, 1.55]) {
+      block(g, 0.9, 0.3, 0.5, INK.white, x, 2.93, -1.15, { round: 0.04 });
+      block(g, 0.7, 0.02, 0.36, 0xc9d3dc, x, 3.09, -1.15);
+    }
+    // the low glass screen at the front, in a white frame, and the airlock door at the left with its lamp
+    block(g, 4.4, 1.0, 0.04, INK.glass, 0, 0.75, 0.6, GLASS);
+    block(g, 4.5, 0.07, 0.08, INK.white, 0, 1.28, 0.6);
+    for (const x of [-2.2, -0.75, 0.75, 2.2]) block(g, 0.07, 1.1, 0.08, INK.white, x, 0.74, 0.6);
+    block(g, 0.04, 1.9, 0.9, 0xd8dee5, -2.47, 1.13, -0.2);
+    lit(block(g, 0.04, 0.12, 0.12, 0x58e06a, -2.47, 2.2, -0.2, { map: null }), 0x39e36a, 0.6);
+    // the satellite on its turning table
+    rod(g, 0.62, 0.22, INK.iron, -0.2, 0.29, -0.35, 'y', undefined, 18);
+    const table = pivot(g, -0.2, 0.4, -0.35);
+    rod(table, 0.66, 0.06, INK.steel, 0, 0.03, 0, 'y', STEEL, 18);
+    block(table, 0.12, 0.065, 0.3, INK.white, 0, 0.035, 0.52);
+    rig(table);
+    sample(table, 'payload', 2.3, 0, 0.06, 0);
+    // the robot that fits it, half a fairing at the back right, and the gowned-up station's screen
+    const arm = robotArm(g, INK.white, 1.25, 0.18, -0.2, { upper: 0.85, fore: 0.8, tool: 'grip', face: Math.PI });
+    part(g, GEO.vault(0.5, 1.9, 14), INK.white, 1.75, 1.15, -1.15).rotation.x = Math.PI / 2;   // its round side to the camera
+    rod(g, 0.52, 0.08, INK.dark, 1.75, 0.22, -1.15, 'y', undefined, 14);
+    cabinet(g, INK.white, -1.8, 0.18, -1.0, { w: 0.6, h: 1.0, d: 0.35, screen: 0xffe7a8, glow: c.accent });
+    return {
+      animate(t, dt) {
+        table.rotation.y += dt * 0.5;
+        const k = tri(t, 1.2);
+        arm.pose(0.25 * Math.sin(t * 0.7), -(0.5 + 0.3 * k), -(0.9 + 0.25 * k), -0.4);
+      },
+      fit: { hopper: [-1.8, 1.3, -1.0], feed: 1.0, neon: [0.12, 1.19, 6.0] },
+    };
+  },
 };
 /** One geometry of all the glowing ports of a furnace, each turned to face out of its wall. */
 function portGeometry(ports) {
@@ -903,6 +1124,7 @@ export const WORK_FX = {
   generator: { every: 0.45, x: 2.55, wide: 0.4, y: 1.85, z: -1.0, o: { count: 1, color: 0xbff4ff, speed: 0.9, up: 1.2, life: 0.25, size: 0.05, gravity: 2 } },
   carline: { every: 0.1, x: 0, wide: 2.2, y: 1.45, z: 0.1, o: { count: 1, color: 0xffe08a, speed: 2.0, up: 2.2, life: 0.35, size: 0.06, gravity: 8 } },
   robotline: { every: 0.3, x: 0, wide: 0.6, y: 1.4, z: 0.3, o: { count: 1, color: 0x9fd8ff, speed: 1.2, up: 1.6, life: 0.3, size: 0.05, gravity: 5 } },
+  stageline: { every: 0.12, x: 0.35, wide: 0.9, y: 1.9, z: -0.7, o: { count: 1, color: 0xffe08a, speed: 2.0, up: 2.2, life: 0.35, size: 0.06, gravity: 8 } },   // the welder's sparks
   giftcounter: { every: 0.35, x: -0.4, wide: 0.6, y: 1.9, z: 0.0, item: true, o: { count: 1, speed: 0.9, up: 2.0, life: 0.6, size: 0.06, gravity: 3 } },
 };
 /** The machine for a recipe without one of its own, by its look. */

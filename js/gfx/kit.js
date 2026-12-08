@@ -38,6 +38,20 @@ export const skin = (color, o = {}) => sharedMaterial({ color, roughness: 0.82, 
 
 /** Something that glows and changes while the machine runs (fire, molten metal, a core): a material of its own. */
 export const hot = color => new THREE.MeshBasicMaterial({ color });
+/** The flames' three layers (the rocket's, js/rocket.js, and the engine test stand's): a white-hot core, the orange flame, a red glow round it. */
+const FLAME = { core: 0xfff6d8, mid: 0xffa23a, glow: 0xff5a1a };
+let flameMats = null;
+/** Made once and never changed: they do not take the light, so a flame is as bright by night as by day. */
+export function flameMaterials() {
+  if (flameMats) return flameMats;
+  const basic = (color, o = {}) => { const m = new THREE.MeshBasicMaterial({ color, ...o }); m.userData.shared = true; return m; };
+  flameMats = {
+    core: basic(FLAME.core),
+    mid: basic(FLAME.mid, { transparent: true, opacity: 0.92, depthWrite: false }),
+    glow: basic(FLAME.glow, { transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }),
+  };
+  return flameMats;
+}
 
 // ------------------------------------------------------------------ placing
 /** Put `o` at (x, y, z) under `p`; returns `o`. */

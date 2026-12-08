@@ -117,6 +117,8 @@ export class HqBuild {
             return h('li', { class: met ? 'met' : '', text: (met ? 'Done: ' : 'Still to do: ') + n.text });
           })) : null,
           note(open ? 'Tap an open yard to travel there.' : l.opens),
+          // the missions are counted for good, across every company the player founds
+          l.id === 'space' && c.legacy.launches > 0 ? note(`${fmt(c.legacy.launches)} mission${c.legacy.launches === 1 ? '' : 's'} launched in all your companies`) : null,
           l.later ? h('div', { class: 'hq-yards' }, ...l.later.map(i => h('span', { class: 'hq-chip dim', text: i + ': coming later' }))) : null,
           l.market && open ? h('div', { class: 'hq-actions' }, this.button_('See the market', 'go-market-' + l.id, () => this.go('market'))) : null,
           // the ships take goods made in both locations of PORT, but they lie at the region's quay: the region's card leads to them
@@ -130,6 +132,7 @@ export class HqBuild {
     });
     const groups = Object.keys(MEASURES).map(k => {
       const list = MILESTONES.filter(m => m.measure === k), value = c.measure(k);
+      if (!list.length) return null;   // a measure with no milestone of its own (the launches of all companies)
       return h('div', { class: 'hq-goal-group' }, ...list.map(m => this.milestone(m, value)));
     });
     return [section('The road ahead', ...places), section('Selling the company', this.legacyCard()), section('Milestones', ...groups)];

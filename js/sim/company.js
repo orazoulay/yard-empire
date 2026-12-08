@@ -15,6 +15,7 @@ import { MAX_FLAGS, MAX_BOOSTS, seasonState, loadStore, storeJSON, storeMods, ti
 import { readMotivation, stateOf, paceOf, wear, canRun, after, priceOf } from './motivation.js';
 import { fmt } from '../format.js';
 import { materialsOf } from '../data/materials.js';
+import { readSpace, readPace, emptySpace, SpaceMethods } from './spaceport.js';
 
 const num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 const BOOK_KEYS = ['sales', 'supplied', 'stocked', 'site', 'materials'];   // site: goods given to the building site, at the normal price
@@ -127,6 +128,7 @@ export class Company {
     this.metroYards = areas.filter(a => a.location === 'metropolis').map(a => a.id);   // the ninth rank asks for these, fully built
     this.regionYards = areas.filter(a => a.location === 'region').map(a => a.id);
     this.globalYards = areas.filter(a => a.location === 'global').map(a => a.id);   // Global Logistics, the first part of stage 5
+    this.spaceYards = areas.filter(a => a.location === 'space').map(a => a.id);   // the Space Industry, the second part of stage 5
     // Goods made where ships load: they can go overseas (js/sim/port.js).
     const exporting = new Set(PORT.locations);
     const exportGoods = areas.filter(a => exporting.has(a.location)).map(a => recipes[this.yardRecipe[a.id]]?.output).filter(Boolean);
@@ -173,7 +175,7 @@ export class Company {
     this.goals = { day: num(s?.goals?.day), week: num(s?.goals?.week), daily: goals(s?.goals?.daily), weekly: goals(s?.goals?.weekly), bonus: !!s?.goals?.bonus, bonusCash: num(s?.goals?.bonusCash),
       event: goals(s?.goals?.event), eventId: typeof s?.goals?.eventId === 'string' ? s.goals.eventId : '',
       swapDay: num(s?.goals?.swapDay) };   // the day a daily goal was last exchanged: once a day
-    this.legacy = { stars: num(s?.legacy?.stars), sales: num(s?.legacy?.sales) };   // from selling the company: kept for good
+    this.legacy = { stars: num(s?.legacy?.stars), sales: num(s?.legacy?.sales), ...(num(s?.legacy?.launches) ? { launches: num(s?.legacy?.launches) } : {}) };   // launches: only once there is one, so that older saves and companies stay as they were   // from selling the company: kept for good
     this.away = { day: num(s?.away?.day), used: num(s?.away?.used) };               // seconds of today's time-away allowance already paid
     this.market = new Market(marketGoods, s?.market);                               // seed, clock and held goods; absent in older saves
     this.port = new Port(exportGoods, s?.port);                                     // ships, holds, marks and the refit; absent in older saves
@@ -191,6 +193,7 @@ export class Company {
     // A game saved before the hints existed is not told about a market it has traded on, or a sale it has made.
     this.seen = { market: s?.seen ? !!s.seen.market : this.market.t > 300, sale: s?.seen ? !!s.seen.sale : this.legacy.sales > 0,
       rush: !!s?.seen?.rush, metropolis: !!s?.seen?.metropolis, site: !!s?.seen?.site, port: !!s?.seen?.port };
+    this.space = readSpace(s?.space);                                               // the spaceport (js/sim/spaceport.js); absent in older saves
     this.site = readSite(s?.site);                                                  // the building site (js/data/builds.js); absent in older saves
     this.motivation = readMotivation(s?.motivation);                               // worker motivation (js/sim/motivation.js); runs once the Workers' Park is finished
     // The income the activities are priced by: slow, without timed boosts, at the pace of steady workers. The rate is saved only once the park
@@ -216,6 +219,15 @@ export class Company {
     this.seasonTime = () => ({ now: this.wall(), sure: false });                    // the season's clock: { now, sure } (sure: it is the server's), or null while its answer is on its way
     this.siteDue = {};                                                              // good the stage asks for -> how many the second shift may send now (siteAllow); not saved
     this.shifted = new Map();                                                       // good -> items per second the second shift sends to the site, for the tab
+    this.spaceDue = {};                                                             // part the pad asks for -> how many the second shift may send now (spaceAllow); not saved
+    this.padFlow = new Map();                                                       // part -> items a second given to the pad, for time away (spaceAway)
+    // The pad's pace is saved while a mission runs (space.pace, padPace), so time away after a page load goes by the last
+    // minute of play before it, as the cash goes by econ.workerRate. padHeld: set by the game while the page load's
+    // absence is held (js/game/saving.js, awayAtLoad); the meters stand still meanwhile, so the absence is given by the
+    // pace that was saved and a save made meanwhile writes that pace back.
+    if (this.space.at) for (const [item, rate] of Object.entries(readPace(s?.space?.pace))) this.padFlow.set(item, new RateMeter(rate, FINANCE.rateMemory));
+    this.padHeld = false;
+    this.spaceTurn = false;                                                         // a part a contract and the pad both need: whose turn it was (its own, so the site's turns stay the site's)
     this.siteTurn = false;                                                          // a good a contract and the site both need: whose turn it was
     this.marketStep = null;                                                         // the price step the alerts were last checked at
     this.books = new Map();                        // yard id -> smoothed dollars per second, by BOOK_KEYS
@@ -248,6 +260,7 @@ export class Company {
   }
 
   toJSON() {
+    const pace = this.padPace();   // the pad's pace, for time away after a load (js/sim/spaceport.js)
     return {
       v: 1, founded: this.founded, xp: Math.round(this.xp), done: this.done, research: this.research, routes: this.routes,
       stock: this.stock, offers: this.offers, seq: this.seq, refreshIn: Math.round(this.refreshIn),
@@ -263,6 +276,7 @@ export class Company {
       ...(this.name ? { name: this.name } : {}),
       // the building site, only once something was built or started: older saves, and those of players who never get there, stay as they were
       ...(this.site.at || this.site.done.length ? { site: { done: this.site.done, at: this.site.at, stage: this.site.stage, given: this.site.given, value: Math.round(this.site.value), on: this.site.on } } : {}),
+      ...(this.space.at || this.space.done.length ? { space: { done: this.space.done, at: this.space.at, stage: this.space.stage, given: this.space.given, value: Math.round(this.space.value), on: this.space.on, ...(pace ? { pace } : {}) } } : {}),   // the spaceport, likewise; its pace only while a mission runs and a part comes
       // worker motivation, only once the park is finished: the level in hundredths of a point (rounded up, as the meter is read), the hold in whole seconds of work, the price's rate in dollars a second
       ...(this.site.done.includes('park') ? { motivation: { level: Math.ceil(this.motivation.level * 100), hold: Math.round(this.motivation.hold), rate: Math.round(this.priceMeter.rate) } } : {}),
       // the credits store, only once something was bought: a save from before it is written back as it was
@@ -382,6 +396,10 @@ export class Company {
       case 'rush': return this.stats.rush;
       case 'exported': return this.stats.exported;
       case 'worldboxes': return this.stats.worldboxes;
+      case 'spaceOpen': return this.spaceYards.filter(id => this.econ.areaOpen(id)).length;
+      case 'spaceBuilt': return this.built(this.spaceYards);
+      case 'missions': return this.space.done.length;
+      case 'launches': return this.legacy.launches || 0;
       default: return 0;
     }
   }
@@ -542,6 +560,7 @@ export class Company {
     if (rushing(this.mods)) this.priceMeter.acc = 0; else this.priceMeter.tick(t);   // a rush of the credits store is not the company's own income: the price waits it out
     for (const m of this.trips.values()) m.tick(t);
     for (const m of this.shifted.values()) m.tick(t);
+    if (!this.padHeld) for (const m of this.padFlow.values()) m.tick(t);   // held: what was given meanwhile waits in the meter, and counts once it moves again
     for (const m of this.shopFlow.values()) m.tick(t);
     this.refreshIn = Math.max(0, this.refreshIn - t);
     this.settling = Math.max(0, this.settling - t);
@@ -563,12 +582,21 @@ export class Company {
    * and pays nothing now; otherwise it is sold. A good the player holds back goes to the warehouse too.
    * `price` is what the item sells for now, market included. Pay for time away must not be measured with it
    * but with the normal price (econ.price), or leaving the game at a high price would pay that price for hours.
-   * @returns {{ price: number, cash: number, stocked: boolean, site?: boolean, loaded?: boolean, refit?: boolean }}
-   *   site: it went to the building site; loaded: it went aboard the ship at the quay; refit: it went into the running refit
+   * @returns {{ price: number, cash: number, stocked: boolean, site?: boolean, space?: boolean, loaded?: boolean, refit?: boolean }}
+   *   site: it went to the building site; space: it went to the spaceport (paid `cash`, its normal price); loaded: it went aboard the ship at the quay; refit: it went into the running refit
    */
   sale(item, areaId, byPlayer = false) {
     const normal = this.econ.price(item), price = normal * this.market.factor(item);
     this.counted(item, byPlayer);
+    // The spaceport takes the parts its stage needs, as the building site takes its goods (below). No build asks for a
+    // part, so the two never want the same good; a contract shares with the pad as it does with the site. Unlike a good
+    // given to the site, a part is paid its normal price now (giveSpace), and the launch pays the rest of the floor.
+    if (this.spaceWants(item) > 0 && (this.contractsShort(item) <= 0 || (!this.rushNeeds(item) && (this.spaceTurn = !this.spaceTurn)))) {
+      this.book(areaId).sales.add(normal);   // paid at the normal price: booked as a sale
+      if (item in this.spaceDue) this.spaceDue[item] = Math.max(-SITE.shift / 2, this.spaceDue[item] - 1);   // it counts towards what the second shift may send (spaceAllow)
+      this.giveSpace(item, 1);
+      return { price, cash: normal, stocked: true, space: true };
+    }
     // The building site takes what its stage needs, before goods the player holds back for the market (those are held
     // back to be sold later). A rush order comes first: its clock runs. Any other contract that needs the same good
     // shares it with the site, one good each, so that neither stands still for as long as the other takes.
@@ -1193,6 +1221,7 @@ export class Company {
    */
   runRoutes(dt, move) {
     this.siteAllow(dt);
+    this.spaceAllow(dt);
     if (!this.mods.routes) return;
     for (const d of this.routeDefs) {
       if (!this.routes[d.id]) continue;
@@ -1208,6 +1237,7 @@ export class Company {
         if (!this.trips.has(d.id)) this.trips.set(d.id, new RateMeter(0, FINANCE.rateMemory));
         this.trips.get(d.id).add(1);
         this.siteShift(d.item);
+        this.spaceShift(d.item);
       }
       this.acc[d.id] = acc;
     }
@@ -1721,6 +1751,10 @@ export class Company {
       case 'globalOpen': return this.globalYards.filter(id => this.econ.areaOpen(id)).length;
       case 'globalBuilt': return this.built(this.globalYards);
       case 'worldboxes': return this.stats.worldboxes;
+      case 'spaceOpen': return this.spaceYards.filter(id => this.econ.areaOpen(id)).length;
+      case 'spaceBuilt': return this.built(this.spaceYards);
+      case 'missions': return this.space.done.length;
+      case 'launches': return this.legacy.launches || 0;
       case 'voyages': return this.stats.voyages;
       case 'voyagesFar': return this.stats.voyagesFar;
       case 'ships': return this.port.ships.length;
@@ -1824,6 +1858,7 @@ export class Company {
     this.port.reset();       // the ships, their holds and a voyage at sea go with the company: nothing is paid later
     this.market.hold = {};   // the market itself goes on: its seed and clock stay, and it waits until the Metropolis is open again
     this.books.clear(); this.shopFlow.clear(); this.trips.clear(); this.shifted.clear(); this.siteDue = {};
+    this.space = emptySpace(); this.spaceDue = {}; this.padFlow.clear();   // the missions start again with the next company; legacy.launches stays
     for (const m of Object.values(this.flow)) m.rate = 0;
     this.legacy.stars += offer.stars; this.legacy.sales++;
     e.scaleCosts(this.costScale());   // the new company is a bigger build
@@ -2015,3 +2050,5 @@ export class Company {
     };
   }
 }
+
+Object.defineProperties(Company.prototype, Object.getOwnPropertyDescriptors(SpaceMethods));

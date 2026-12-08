@@ -2,6 +2,7 @@
 // step with the company, the once-a-second sign and builders, walking in through the opening, and opening a new yard.
 // And the Workers' Park beside it: showing it, and the picture of an activity held there (a crowd, smoke, fireworks).
 import { SITE, BUILDS, MOTIVATION } from '../data/builds.js';
+import { SPACE } from '../data/missions.js';
 import { ITEMS } from '../data/areas.js';
 import { siteBlocks, siteEntrance, insideOf, stagePart, siteSign, lotOf, isPark, stagesShown } from '../sim/site.js';
 import { signNear, parkShowAt, parkSmoke, parkShown, atPark, SHOW_SECONDS } from '../sim/park.js';
@@ -133,6 +134,7 @@ export class SiteMethods {
     a.buildOpen();
     this.applyLooks();   // the yard that has just opened gets the looks bought with credits: its floor, its flag, its shop
     this._views = null; this._blocks = null;
-    this.reveal = { t: 0, dur: 3.4, target: a.center };
+    // The last yard of the Space Industry opens the spaceport with it: the camera shows the yard and the pad south of it.
+    this.reveal = id === SPACE.opensWith ? (this.syncPad(), this.padReveal(a)) : { t: 0, dur: 3.4, target: a.center };
   }
 }

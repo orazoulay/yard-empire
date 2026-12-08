@@ -462,6 +462,18 @@ export function makeCoast(map, seaZ, harbour = HARBOUR, { crossings = CROSSINGS,
 export const LOW_SHARE = 0.4;
 /** How far the island of Global Logistics reaches beyond the fences of its yards, on every side. */
 export const ISLAND_MARGIN = 4;
+/** The locations whose yards lie on the island across the strait: Global Logistics, and the Space Industry's row joined to it. */
+export const ISLAND_PLACES = ['global', 'space'];
+/**
+ * The rectangle that holds the island's yards, and the plots that lie on it beside them (the spaceport's pad, south of
+ * the Payload Hall): makeIsland lays the land around it, makeIslandSea the water. Null when no yard lies on the island.
+ * @param areas  the yards of the data (AREAS)
+ * @param plots  more rectangles the island holds: { minX, maxX, minZ, maxZ }
+ */
+export function islandRect(areas, plots = []) {
+  const far = [...areas.filter(a => ISLAND_PLACES.includes(a.location)).map(a => a.bounds), ...(areas.some(a => ISLAND_PLACES.includes(a.location)) ? plots : [])];
+  return far.length ? { minX: Math.min(...far.map(r => r.minX)), maxX: Math.max(...far.map(r => r.maxX)), minZ: Math.min(...far.map(r => r.minZ)), maxZ: Math.max(...far.map(r => r.maxZ)) } : null;
+}
 /** How far the island's own water reaches beyond those fences (makeIslandSea): a rectangle, where the open sea takes over (makeCoast). */
 const ISLAND_SEA = 12.6;
 /**

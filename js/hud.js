@@ -483,6 +483,7 @@ export class Hud {
     $('off-share').textContent = facts.rate;
     $('off-left').textContent = facts.left;
     $('off-ships').textContent = facts.ships; $('off-ships').hidden = !facts.ships;   // a ship of the Port that came home meanwhile
+    $('off-space').textContent = facts.space; $('off-space').hidden = !facts.space;   // the pad's parts, given for the time away
     sheet.hidden = false;
     btn.focus({ preventScroll: true });
     btn.onclick = () => { sheet.hidden = true; btn.onclick = null; onCollect(); };

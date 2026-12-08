@@ -22,6 +22,7 @@ import { HqFinance } from './hq/finance.js';
 import { HqMarket } from './hq/market.js';
 import { HqPort } from './hq/port.js';
 import { HqBuild } from './hq/build.js';
+import { HqSpaceport } from './hq/spaceport.js';
 import { HqRecords } from './hq/records.js';
 import { HqAdvisor } from './hq/advisor.js';
 
@@ -37,6 +38,7 @@ const TOP_AFTER = 400;                            // pixels scrolled before "bac
 const TOAST_ICON = { deliver: 'contracts', delivered: 'contracts', ready: 'contracts', research: 'research', route: 'logistics', hire: 'team',
   goal: 'goals', sell: 'coin', founded: 'hq', milestone: 'award', achievement: 'award', rank: 'star',
   build: 'construction', send: 'construction', site: 'construction', stage: 'construction', built: 'construction',
+  mission: 'spaceport', 'pad-on': 'spaceport', 'pad-send': 'spaceport', padsend: 'spaceport', launch: 'spaceport', missionStage: 'spaceport',   // the Spaceport tab's actions, and a launch and a stage done
   sail: 'port', unload: 'port', export: 'port', refit: 'port', ship: 'port',   // the Port tab's actions, and a ship home and a refit done
   park: 'keen', motivation: 'worn',   // the Workers' Park: an activity held (the press), and the workers' motivation falling
   'activity-keen': 'keen', 'activity-steady': 'steady', 'activity-worn': 'worn' };   // an activity held: the face of the state it left them in
@@ -249,7 +251,7 @@ export class Headquarters {
     // the four most used and More, which lists the rest.
     const compact = matchMedia('(max-width: 759px)').matches;
     const o = c.offersWaiting();
-    const badge = t => (t.id === 'contracts' && c.active.some(x => c.ready(x))) || (t.id === 'goals' && (c.goalsWaiting() > 0 || o.season > 0 || o.tickets > 0)) || (t.id === 'construction' && c.siteFlag());
+    const badge = t => (t.id === 'contracts' && c.active.some(x => c.ready(x))) || (t.id === 'goals' && (c.goalsWaiting() > 0 || o.season > 0 || o.tickets > 0)) || (t.id === 'construction' && c.siteFlag()) || (t.id === 'spaceport' && c.missionList().some(m => m.state === 'ready'));
     const tab = t => {
       const locked = !!c.tabLock(t.id), on = t.id === this.tab && !(compact && this.more);
       const digit = TABS.indexOf(t) < 10 ? String((TABS.indexOf(t) + 1) % 10) : null;   // the key that opens it: 1 to 9, then 0
@@ -307,4 +309,4 @@ export class Headquarters {
   }
 }
 
-mix(Headquarters, HqHelp, HqOverview, HqGoals, HqPeople, HqBusinesses, HqContracts, HqResearch, HqLogistics, HqFinance, HqMarket, HqPort, HqBuild, HqRecords, HqAdvisor);
+mix(Headquarters, HqHelp, HqOverview, HqGoals, HqPeople, HqBusinesses, HqContracts, HqResearch, HqLogistics, HqFinance, HqMarket, HqPort, HqBuild, HqSpaceport, HqRecords, HqAdvisor);

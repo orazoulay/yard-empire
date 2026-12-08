@@ -66,11 +66,13 @@ export function awayText(seconds) {
  * @param {{ away: number, seconds: number, capped: boolean, share: number, afterCosts: boolean, left: number, allowance: number }} o
  *   away: seconds really gone; seconds: how many of them were paid; share: 0 to 1 of the workers' rate;
  *   left and allowance: seconds of today's allowance still unused, and its full length;
+ *   space: how many rocket parts the spaceport was given (Company.spaceAway)
  *   ships: { ships, cash } of the Port's ships that came home in that time (Company.shipsAway): already paid
  */
-export function awayFacts({ away, seconds, capped, share, afterCosts, left, allowance, times = 1, accountant = false, ships = null }) {
+export function awayFacts({ away, seconds, capped, share, afterCosts, left, allowance, times = 1, accountant = false, ships = null, space = 0 }) {
   const home = ships?.ships > 0 ? ships.ships : 0;
   return {
+    space: space > 0 ? `The spaceport got ${fmt(space)} rocket parts.` : '',
     ships: home ? `${home === 1 ? 'A ship' : home + ' ships'} came home while you were away: +$${fmt(ships.cash)}, already in your cash` : '',
     away: awayText(Math.max(away, seconds)),
     paid: awayText(seconds) + (capped ? ", today's limit" : ''),
@@ -286,6 +288,8 @@ export const MOMENTS = {
   sell: { size: 'small', sound: 'cash' },              // sold from the warehouse
   ship: { size: 'medium', sound: 'collect' },          // a ship of the Port came home with its sum
   refit: { size: 'medium' },                           // a refit of the ships is done
+  missionStage: { size: 'small' },                     // a stage of a mission at the spaceport has its parts
+  launch: { size: 'big' },                             // a mission is launched
 };
 /** What a moment is heard, felt and seen as: { sound, buzz, confetti, punch }. An unknown one is a tap. */
 export function feelOf(moment) {

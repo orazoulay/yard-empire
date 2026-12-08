@@ -193,6 +193,58 @@ export const MODELS = {
     blockPart(w - 0.03, h - 0.03, 0.05, 0x26323f, [0, 0.015, 0]),
     blockPart(0.16, 0.006, 0.12, 0xffffff, [0, h / 2 - 0.013, 0.125]),
   ]),
+  // The Space Industry's rocket parts. The data gives them a metal finish, which darkens a colour: the whites and the
+  // paints are taken a little lighter than they are meant to look.
+  /** Rocket fuel: a white pressure bottle with rounded ends, frost on its foot, an orange band and a valve on top. */
+  rocketfuel: ({ r, h }) => merge([
+    roundPart(r * 0.9, r * 0.68, h * 0.1, 0xffffff, [0, h * 0.05, 0], [0, 0, 0], 14),
+    roundPart(r * 0.9, r * 0.9, h * 0.62, 0xffffff, [0, h * 0.41, 0], [0, 0, 0], 14),
+    roundPart(r * 0.92, r * 0.92, h * 0.15, 0xd6eefc, [0, h * 0.18, 0], [0, 0, 0], 14),
+    roundPart(r * 0.93, r * 0.93, h * 0.1, 0xff7438, [0, h * 0.56, 0], [0, 0, 0], 14),
+    roundPart(r * 0.45, r * 0.9, h * 0.14, 0xffffff, [0, h * 0.79, 0], [0, 0, 0], 14),
+    roundPart(r * 0.16, r * 0.2, h * 0.1, 0x3a4048, [0, h * 0.91, 0], [0, 0, 0], 8),
+    blockPart(r * 0.75, h * 0.03, r * 0.12, 0xe0452f, [0, h * 0.97, 0]),
+    blockPart(r * 0.5, h * 0.16, 0.012, 0xffd23f, [0, h * 0.36, r * 0.9], [0, 0, Math.PI / 4]),
+  ]),
+  /** A rocket engine standing on its bell: the dark bell with a copper lip, the chamber, the turbopump in orange, and its mount. */
+  rocketengine: ({ r, h }) => merge([
+    roundPart(r * 0.36, r * 0.95, h * 0.55, 0x4a515b, [0, h * 0.275, 0], [0, 0, 0], 16),
+    roundPart(r * 0.97, r * 0.97, h * 0.05, 0xe08a52, [0, h * 0.025, 0], [0, 0, 0], 16),
+    roundPart(r * 0.3, r * 0.36, h * 0.1, 0x2f343b, [0, h * 0.6, 0], [0, 0, 0], 12),
+    roundPart(r * 0.34, r * 0.34, h * 0.2, 0xdde2e7, [0, h * 0.75, 0], [0, 0, 0], 12),
+    blockPart(r * 0.42, h * 0.22, r * 0.38, 0xff9a3a, [r * 0.42, h * 0.72, 0]),
+    roundPart(0.022, 0.022, h * 0.34, 0xe08a52, [-r * 0.42, h * 0.66, 0], [0, 0, 0.35], 6),
+    roundPart(r * 0.5, r * 0.4, h * 0.08, 0x2f343b, [0, h * 0.96, 0], [0, 0, 0], 12),
+  ]),
+  /**
+   * A rocket stage lying on its side, as it is carried and stacked (a low stack step, js/data/areas.js): a white tube
+   * along x on a black flared engine skirt at +x, a red ring, a black band at the front, a blue stripe along its top and
+   * four small red fins in an X at the skirt, short enough that the stage stays within its step.
+   */
+  rocketstage: ({ r, h }) => {
+    const y = r * 1.2, side = [0, 0, Math.PI / 2];   // its middle over the ground; turned to lie along x, CylinderGeometry's top toward -x
+    return merge([
+      roundPart(r * 0.95, r * 1.08, h * 0.14, 0x24272c, [h * 0.42, y, 0], side, 12),
+      roundPart(r, r, h * 0.74, 0xffffff, [0, y, 0], side, 12),
+      roundPart(r * 1.03, r * 1.03, h * 0.08, 0xe8452f, [-h * 0.06, y, 0], side, 12),
+      roundPart(r * 1.03, r * 1.03, h * 0.06, 0x24272c, [-h * 0.33, y, 0], side, 12),
+      roundPart(r * 0.72, r, h * 0.1, 0xe6eaee, [-h * 0.4, y, 0], side, 12),
+      blockPart(h * 0.36, 0.02, 0.04, 0x3a6fd0, [h * 0.12, y + r * 0.99, 0]),
+      ...[1, 3, 5, 7].map(k => { const a = k * Math.PI / 4, out = r + 0.05; return blockPart(h * 0.2, 0.1, 0.03, 0xe8452f, [h * 0.34, y + Math.cos(a) * out, Math.sin(a) * out], [a, 0, 0]); }),
+    ]);
+  },
+  /** A payload: a satellite in gold foil on its adaptor ring, its blue solar wings folded out on both sides, a dish on top. */
+  payload: ({ size: [w, h, d] }) => merge([
+    roundPart(w * 0.22, w * 0.3, h * 0.14, 0x9aa3ad, [0, -h * 0.43, 0], [0, 0, 0], 12),
+    blockPart(w * 0.52, h * 0.58, d * 0.52, 0xffcf45, [0, -h * 0.07, 0]),
+    blockPart(w * 0.535, h * 0.04, d * 0.535, 0xd9a02a, [0, h * 0.06, 0]),
+    blockPart(w * 0.535, h * 0.04, d * 0.535, 0xd9a02a, [0, -h * 0.22, 0]),
+    ...[-1, 1].map(s => blockPart(w * 0.06, h * 0.04, d * 0.05, 0xc9cfd5, [s * w * 0.29, 0, 0])),
+    ...[-1, 1].map(s => blockPart(w * 0.2, h * 0.025, d * 0.46, 0x2f55b8, [s * w * 0.4, 0, 0])),
+    ...[-1, 1].map(s => blockPart(w * 0.005 + 0.006, h * 0.03, d * 0.46, 0xdfe6f2, [s * w * 0.4, 0, 0])),
+    roundPart(0.012, 0.012, h * 0.16, 0x9aa3ad, [0, h * 0.3, 0], [0, 0, 0], 6),
+    roundPart(w * 0.17, w * 0.04, h * 0.1, 0xf4f6f8, [0, h * 0.42, 0], [0, 0, 0], 14),
+  ]),
   /** A cut gem: a pointed pavilion under a flat-topped crown. */
   gem: ({ r, color }) => merge([
     { geo: new THREE.ConeGeometry(r, r * 1.1, 8).rotateX(Math.PI).translate(0, r * 0.55, 0), color },

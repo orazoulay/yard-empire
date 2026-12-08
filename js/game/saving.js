@@ -29,9 +29,11 @@ export class SavingMethods {
     const sea = sailing ? this.company.shipsAway(secs * (terms.share || OFFLINE_EFFICIENCY), r.earned >= 1) : { ships: 0, cash: 0 };
     // Worker motivation wears with work, and out of sight the workers did this share of it (js/sim/motivation.js).
     if (secs > 0) this.company.wearAway(secs * (terms.share || OFFLINE_EFFICIENCY));
+    // The spaceport is given its parts for the same seconds at the same share (js/sim/spaceport.js); the building site is not.
+    const space = secs > 0 ? this.company.spaceAway(secs * (terms.share || OFFLINE_EFFICIENCY)) : 0;
     this.econ.lastSeen = now;   // the same absence is never paid twice
     if (r.earned < 1) {
-      if (sailing) { this.company.useAway(secs); this.hud.setCash(this.econ.cash); this.save(); }   // a ship sailed on the allowance though the yards paid nothing
+      if (sailing || space > 0) { this.company.useAway(secs); this.hud.setCash(this.econ.cash); this.save(); }   // a ship sailed, or the pad was given parts, on the allowance though the yards paid nothing
       return;
     }
     const times = flagValue(this.company, 'awayX2');   // a Double welcome-back of the credits store that waits: shown now, used when the pay is collected
@@ -39,7 +41,7 @@ export class SavingMethods {
     this.offlineOpen = true;
     // yard interface: the sheet gets the terms of the pay as figures (how long away, the share, what is left of today) and words them itself
     this.hud.showOffline({ earned: Math.floor(r.earned * times), seconds: r.seconds, capped: r.capped, away, share: terms.share || OFFLINE_EFFICIENCY,
-      afterCosts: terms.costs > 0, left: this.company.awayLeft(), allowance: this.company.awayAllowance(), times, accountant: this.company.mods.awayPay > 1, ships: sea }, () => {
+      afterCosts: terms.costs > 0, left: this.company.awayLeft(), allowance: this.company.awayAllowance(), times, accountant: this.company.mods.awayPay > 1, ships: sea, space }, () => {
       this.offlineOpen = false;
       this.company.earn(awayPay(this.company, r.earned).earned);
       this.hud.setCash(this.econ.cash);
@@ -59,9 +61,11 @@ export class SavingMethods {
   awayAtLoad() {
     if (this.credits.status !== 'loading') { this.checkOffline(); return; }   // a guest, a server without credits, no connection, or the answer already in
     this.awayHeld = true;
+    this.company.padHeld = true;   // the pad's pace stands still meanwhile, as the saved rate does: the absence is given by the pace that was saved (js/sim/spaceport.js)
     const pay = () => {
       if (!this.awayHeld) return;   // once for the page load, whichever comes first
       this.awayHeld = false;
+      this.company.padHeld = false;   // the meters have not moved since the load, so checkOffline still reads the saved pace
       clearTimeout(timer);
       this.checkOffline();
     };

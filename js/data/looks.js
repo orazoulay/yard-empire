@@ -45,6 +45,11 @@ export const OUTFITS = {
   lab:       { hat: 'cap',   helmet: 0xf2f2f2, shirt: [0xf2f5f8, 0xe6ecf2, 0xffffff], pants: 0x9fb0c2, vest: null },
   assembly:  { hat: 'cap',   helmet: 0x1f6f94, shirt: [0x2f8f83, 0x2a8076, 0x38a094], pants: 0x23404a, vest: null },
   clerk:     { hat: 'cap',   helmet: 0x8e2f3a, shirt: [0xf4ecd8, 0xe9dfc6, 0xfbf5e6], pants: 0x2b2f36, apron: 0x8e2f3a, vest: null },
+  // the Space Industry
+  fueler:    { hat: 'hard',  helmet: 0xffffff, shirt: [0xeef1f4, 0xe2e7ec, 0xf6f8fa], pants: 0x5a6470, vest: 0xff6a2a },               // white coveralls, an orange vest
+  tester:    { hat: 'hard',  helmet: 0xff8a2b, shirt: [0x5f6b78, 0x56616d, 0x6a7784], pants: 0x2b2f36, vest: 0xffd23f },               // fireproof grey
+  stager:    { hat: 'cap',   helmet: 0x2b5fae, shirt: [0x2b5fae, 0x2556a0, 0x3368bd], pants: 0x1d2a44, vest: null },                   // navy and blue
+  cleanroom: { hat: 'cap',   helmet: 0xffffff, shirt: [0xffffff, 0xf2f5f9, 0xe9eef4], pants: 0xf2f5f9, vest: null },                   // gowned in white from cap to boots
 };
 
 /** The paint of a shop: counter, counter top, sign board and the stripe on it. Its body (`stand` below) is painted in them. */
@@ -57,6 +62,11 @@ const SHOP = {
   violet: { counter: 0x7a52c7, top: 0x5a3a9c, board: 0xefe6f7, stripe: 0x5a3a9c },
   teal:   { counter: 0x2f8f83, top: 0x23706a, board: 0xf2f5f8, stripe: 0x23706a },
   wine:   { counter: 0x8e2f3a, top: 0x6f2430, board: 0xf4ecd8, stripe: 0xd9b25a },
+  // the Space Industry
+  fuel:     { counter: 0xe05a2b, top: 0xb8461f, board: 0xf2f4f6, stripe: 0x2b2f36 },
+  graphite: { counter: 0x3c434c, top: 0x2b2f36, board: 0xff8a2b, stripe: 0xff8a2b },
+  rocket:   { counter: 0xf2f4f6, top: 0xc8452c, board: 0x1d2a44, stripe: 0xc8452c },
+  navy:     { counter: 0x1d2a44, top: 0x14203a, board: 0xd4a72c, stripe: 0xd4a72c },
 };
 
 /** The conveyor of a machine: its frame, the surface of the belt and the chevrons on it. */
@@ -66,6 +76,7 @@ const BELT = {
   metropolis: { frame: 0x2f8f83, surface: '#1c4f4a', chevron: 'rgba(255,255,255,0.3)' },
   region:     { frame: 0x35506b, surface: '#1f3346', chevron: 'rgba(242,182,48,0.55)' },
   global:     { frame: 0x1f5f8a, surface: '#163a52', chevron: 'rgba(31,158,138,0.6)' },
+  space:      { frame: 0x3a4252, surface: '#22262d', chevron: 'rgba(240,104,58,0.62)' },
 };
 
 /**
@@ -80,6 +91,7 @@ const BY_LOCATION = {
   metropolis: { ground: 'concrete', fence: 'glass', outfit: 'assembly', shop: 'teal', stand: 'showroom' },
   region:     { ground: 'concrete', fence: 'mesh', outfit: 'rigger', shop: 'blue', stand: 'dock' },
   global:     { ground: 'concrete', fence: 'mesh', outfit: 'rigger', shop: 'blue', stand: 'dock' },
+  space:      { ground: 'concrete', fence: 'mesh', outfit: 'fueler', shop: 'rocket', stand: 'dock' },
 };
 
 const BY_YARD = {
@@ -111,6 +123,11 @@ const BY_YARD = {
   rail:        { ground: 'gravel',   fence: 'iron',   outfit: 'smith',     shop: 'red',      stand: 'depot' },
   aircargo:    { ground: 'asphalt',  fence: 'mesh',   outfit: 'plant',     shop: 'slate',    stand: 'weigh' },
   worldhub:    { ground: 'tile',     fence: 'glass',  outfit: 'clerk',     shop: 'teal',     stand: 'showcase' },
+  // The Space Industry: a fuel depot in orange, a test range in graphite, a white and red stage hall, a navy and gold clean hall
+  fuelworks:   { ground: 'concrete', fence: 'iron',   outfit: 'fueler',    shop: 'fuel',     stand: 'depot' },
+  enginetest:  { ground: 'gravel',   fence: 'mesh',   outfit: 'tester',    shop: 'graphite', stand: 'dock' },
+  stagehall:   { ground: 'flags',    fence: 'glass',  outfit: 'stager',    shop: 'rocket',   stand: 'showroom' },
+  payloadhall: { ground: 'tile',     fence: 'glass',  outfit: 'cleanroom', shop: 'navy',     stand: 'showcase' },
 };
 
 /**
@@ -131,6 +148,7 @@ const DRESS_BY_LOCATION = {
   metropolis: { hero: [], trade: ['planter', 'bollardlights', 'planttree', 'bench'], filler: ['pallet', 'litterbin', 'planter'], floor: 'plaza', line: 0x2f8f83 },
   region:     { hero: [], trade: ['pallet', 'crates', 'floodlight', 'bollards', 'handtruck'], filler: ['crate', 'barrel', 'cones'], floor: 'paint', line: 0xf2b630 },
   global:     { hero: [], trade: ['pallet', 'crates', 'floodlight', 'bollards', 'forklift'], filler: ['crate', 'barrel', 'cones'], floor: 'paint', line: 0x1f9e8a },
+  space:      { hero: [], trade: ['gascyl', 'pallet', 'floodlight', 'bollards', 'hazardsign'], filler: ['crate', 'cones', 'bollards'], floor: 'paint', line: 0xe05a2b },
 };
 const DRESS = {
   sawmill:     { hero: ['timbershed'], trade: ['logdeck', 'sawhorse', 'plankstack', 'pennant', 'firewood', 'stumpaxe'], filler: ['stump', 'crates', 'barrel', 'toolrack', 'lantern'], verge: GRASS, floor: 'boards' },
@@ -170,6 +188,15 @@ const DRESS = {
   rail:        { hero: ['piperack'], trade: ['cabledrums', 'pipestack', 'beams', 'handtruck', 'floodlight'], filler: ['pallet', 'crate', 'cones'], floor: 'paint', line: 0xd9822b },
   aircargo:    { hero: ['windsock', 'dishmast'], trade: ['totes', 'forklift', 'pallet', 'chargepost', 'floodlight'], filler: ['crate', 'cones', 'bollards'], floor: 'paint', line: 0xe0a020 },
   worldhub:    { hero: ['ventshed', 'dishmast'], trade: ['servers', 'partsbins', 'totes', 'solar', 'lampglobe'], filler: ['pallet', 'crate', 'bollards'], floor: 'paint', line: 0x1f9e8a },
+  // The Space Industry: cold tanks and drums of fuel, a test range with engines on stands, a stage hall, a clean hall with its dish
+  fuelworks:   { hero: ['tankfarm', 'bullettank'], trade: ['gascyl', 'drumrack', 'valvetree', 'shower', 'hazardsign', 'floodlight', 'windsock'], filler: ['barrels', 'cones', 'bollards'], floor: 'paint', line: 0xe05a2b,
+                 tints: { barrel: [0xe05a2b, 0xf2f4f6], barrels: [0xe05a2b, 0xf2f4f6], drumrack: [0xf2f4f6, 0xe05a2b] } },
+  enginetest:  { hero: ['gantry', 'transformer'], trade: ['enginestand', 'pipestack', 'gascyl', 'toolchest', 'hazardsign', 'floodlight'], filler: ['cones', 'barrel', 'pallet'], floor: 'paint', line: 0xff8a2b,
+                 tints: { barrel: [0xff8a2b, 0x3c434c], pallet: [0x3c434c, 0xff8a2b] } },
+  stagehall:   { hero: ['ventshed'], trade: ['beams', 'panelrack', 'forklift', 'cabledrums', 'toolchest', 'chargepost'], filler: ['pallet', 'crate', 'bollards'], floor: 'paint', line: 0x2b5fae,
+                 tints: { pallet: [0x2b5fae, 0xf2f4f6], crate: [0x2b5fae, 0xc8452c] } },
+  payloadhall: { hero: ['dishmast', 'ventshed'], trade: ['servers', 'acunit', 'partsbins', 'solar', 'shower', 'lampglobe'], filler: ['crate', 'bollardlights', 'cones'], floor: 'plaza', line: 0xd4a72c,
+                 tints: { crate: [0x1d2a44, 0xd4a72c] } },
 };
 
 /**

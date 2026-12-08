@@ -208,16 +208,19 @@ export function parkAdvice(v) {
 /** Names in a sentence: "chairs", "chairs and glass", "bricks, chairs and glass". */
 export function andList(names) { return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1); }
 
+/** The line about the pad's second shift, as the building site's (siteShiftText). */
+export const spaceShiftText = (goods, perMinute = 60) => `No truck waits for the pad. A second shift makes its ${andList(goods)}: one more for every one a truck takes, up to ${perMinute} a minute.`;
+
 // --- a truck that waits (Company.routeHeld) ---------------------------------------------------------------
 // No truck waits for the building site (Company.siteShift). The trucks into stage 5 leave the ship parts for a running
 // refit (Company.heldBy): what lets a held route run, for its card in the Logistics tab.
 export const RUNS_AGAIN = { refit: 'The trucks run again once the refit has them.' };
 /**
  * The Port tab, under the refits, while a truck into stage 5 carries ship parts: what a refit stops, said before one is
- * paid for (`running` false) and while one is built. yards: the names of the yards that stand still.
+ * paid for (`running` false) and while one is built. yards: the names of the yards that stand still (those of Global Logistics and the Space Industry).
  */
 export const refitStopsText = (yards, running) => {
-  const list = `the ${andList(yards)} of Global Logistics stand still until it has them`;
+  const list = `the ${andList(yards)} stand still until it has them`;
   return running ? `The trucks leave the ship parts for this refit: ${list}. Time away brings it no parts.`
     : `While a refit is built, the trucks leave the ship parts for it: ${list}. Time away brings a refit no parts.`;
 };

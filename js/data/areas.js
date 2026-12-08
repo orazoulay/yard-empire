@@ -48,6 +48,12 @@ export const ITEMS = {
   wagon:      { label: 'freight wagons',   price: 50000000000,  icon: '🚃', mesh: { shape: 'box', size: [1.0, 0.3, 0.42], color: 0x8a3b2e, finish: 'metal' } },
   airfreight: { label: 'air freight',      price: 120000000000, icon: '🛫', mesh: { shape: 'box', size: [0.6, 0.4, 0.5], color: 0xe0a020, finish: 'plastic' } },
   worldbox:   { label: 'world containers', price: 300000000000, icon: '🌐', mesh: { shape: 'box', size: [0.9, 0.4, 0.42], color: 0x1f9e8a, finish: 'metal' } },
+  // Global Business Empire, part two: the Space Industry. Rocket parts, made of the goods of Global Logistics; the
+  // spaceport's missions are built of them (js/data/missions.js)
+  rocketfuel:   { label: 'rocket fuel',    price: 80000000000,   icon: '🛢️', mesh: { shape: 'cyl', r: 0.3, h: 0.7, color: 0xd9e2ea, finish: 'metal' } },
+  rocketengine: { label: 'rocket engines', price: 200000000000,  icon: '🔥', mesh: { shape: 'cyl', r: 0.34, h: 0.6, color: 0x6b7480, finish: 'metal' } },
+  rocketstage:  { label: 'rocket stages',  price: 500000000000,  icon: '🚀', mesh: { shape: 'cyl', r: 0.16, h: 0.95, step: 0.4, color: 0xf2f4f6, finish: 'metal' } },
+  payload:      { label: 'payloads',       price: 1200000000000, icon: '🛰️', mesh: { shape: 'box', size: [0.6, 0.5, 0.6], color: 0xd4a72c, finish: 'metal' } },
 };
 
 // look: which machine model to build; colors tint it so every area reads differently.
@@ -95,13 +101,21 @@ export const RECIPES = {
   cargobay:  { input: 'container', inCount: 1, input2: 'aircraft', inCount2: 1, output: 'airfreight', outCount: 1, time: 2.4, name: 'Cargo bay',      look: 'tank',    colors: { body: 0xe8e2d0, accent: 0xe0a020 } },
   worldpack: { input: 'container', inCount: 1, input2: 'brick', inCount2: 1, input3: 'giftset', inCount3: 1, input4: 'chip', inCount4: 1,
                output: 'worldbox', outCount: 1, time: 3.0, name: 'World packer', look: 'house', colors: { body: 0x16324a, accent: 0x1f9e8a } },
+  // The Space Industry: a chain where each yard takes a good of Global Logistics and the part made next door; the first takes
+  // bricks besides, where the first guess had fuel (measured 7 December 2026: the Power Plant and the Chemical Plant take
+  // every drop once the managers are trained, docs/business/ECONOMY_DESIGN.md, "The Space Industry"). Trucks are served
+  // in the order of the yards, so every earlier machine is served first and the new row gets what is left.
+  fuelmix:    { input: 'wagon',      inCount: 1, input2: 'brick',        inCount2: 1, output: 'rocketfuel',   outCount: 1, time: 2.4, name: 'Fuel mixer',  look: 'tank',    colors: { body: 0xd9e2ea, accent: 0xe05a2b } },
+  testbed:    { input: 'airfreight', inCount: 1, input2: 'rocketfuel',   inCount2: 1, output: 'rocketengine', outCount: 1, time: 2.6, name: 'Test stand',  look: 'furnace', colors: { body: 0x4a525c, accent: 0xff8a2b } },
+  stageline:  { input: 'container',  inCount: 1, input2: 'rocketengine', inCount2: 1, output: 'rocketstage',  outCount: 1, time: 2.8, name: 'Stage line',  look: 'saw',     colors: { body: 0xf2f4f6, accent: 0x2b5fae } },
+  payloadbay: { input: 'worldbox',   inCount: 1, input2: 'rocketstage',  inCount2: 1, output: 'payload',      outCount: 1, time: 3.0, name: 'Payload bay', look: 'house',   colors: { body: 0x1d2a44, accent: 0xd4a72c } },
 };
 
 export const BASE_CAPACITY = 6;
 
 // ---- grid: areas snake through 4 columns, row after row, so each new yard touches the previous one ----
 const COLS = [[-12, 12], [12, 38], [38, 64], [64, 90]];
-const ROWS = [[-15, 13], [13, 41], [41, 69], [69, 97], [97, 125], [125, 153], [197, 225]];   // the fourth row is Industrial City, the fifth Commercial Metropolis, the sixth the coast of the International Region, the seventh, across a strait of 44 m, stage 5 (the ships' four lanes lie in it, js/ship.js)
+const ROWS = [[-15, 13], [13, 41], [41, 69], [69, 97], [97, 125], [125, 153], [197, 225], [225, 253]];   // the fourth row is Industrial City, the fifth Commercial Metropolis, the sixth the coast of the International Region, the seventh, across a strait of 44 m, stage 5 (the ships' four lanes lie in it, js/ship.js), the eighth, the Space Industry, joined to the island south of it
 const rect = (col, row) => ({ minX: COLS[col][0], maxX: COLS[col][1], minZ: ROWS[row][0], maxZ: ROWS[row][1] });
 const round2 = n => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 1)); return Math.round(n / p) * p; };
 
@@ -237,7 +251,13 @@ export const AREAS = [
   makeArea({ id: 'boxworks', name: 'Container Works', col: 0, row: 6, ground: 0xb9c4cc, recipe: 'boxline', cost: 65000000000, gate: { next: 'rail', side: 'e', name: 'Rail terminal' }, shopName: 'Containers', location: 'global', fetch: false }),
   makeArea({ id: 'rail', name: 'Rail Terminal', col: 1, row: 6, ground: 0xc4bba8, recipe: 'loadtrack', cost: 140000000000, gate: { next: 'aircargo', side: 'e', name: 'Air cargo hub' }, shopName: 'Freight wagons', location: 'global', fetch: false }),
   makeArea({ id: 'aircargo', name: 'Air Cargo Hub', col: 2, row: 6, ground: 0xc9ccd2, recipe: 'cargobay', cost: 300000000000, gate: { next: 'worldhub', side: 'e', name: 'World hub' }, shopName: 'Air freight', location: 'global', fetch: false }),
-  makeArea({ id: 'worldhub', name: 'World Hub', col: 3, row: 6, ground: 0xb4cfc6, recipe: 'worldpack', cost: 650000000000, gate: null, shopName: 'World containers', location: 'global', fetch: false }),
+  makeArea({ id: 'worldhub', name: 'World Hub', col: 3, row: 6, ground: 0xb4cfc6, recipe: 'worldpack', cost: 650000000000, gate: { next: 'fuelworks', side: 's', name: 'Space Industry', desc: 'Build the spaceport' }, shopName: 'World containers', location: 'global', fetch: false }),
+  // row 7, east -> west: the Space Industry, the second part of stage 5, on the island south of Global Logistics. The
+  // gate from the World Hub leads into the Rocket Fuel Plant; the spaceport's plot lies south of the Payload Hall, by the sea.
+  makeArea({ id: 'fuelworks', name: 'Rocket Fuel Plant', col: 3, row: 7, ground: 0xc9cfd6, recipe: 'fuelmix', cost: 1400000000000, gate: { next: 'enginetest', side: 'w', name: 'Engine test works' }, shopName: 'Rocket fuel', location: 'space', fetch: false }),
+  makeArea({ id: 'enginetest', name: 'Engine Test Works', col: 2, row: 7, ground: 0xb7b2aa, recipe: 'testbed', cost: 3000000000000, gate: { next: 'stagehall', side: 'w', name: 'Stage assembly' }, shopName: 'Rocket engines', location: 'space', fetch: false }),
+  makeArea({ id: 'stagehall', name: 'Stage Assembly', col: 1, row: 7, ground: 0xd2d6dc, recipe: 'stageline', cost: 6500000000000, gate: { next: 'payloadhall', side: 'w', name: 'Payload hall' }, shopName: 'Rocket stages', location: 'space', fetch: false }),
+  makeArea({ id: 'payloadhall', name: 'Payload Hall', col: 0, row: 7, ground: 0xbcc6d4, recipe: 'payloadbay', cost: 14000000000000, gate: null, shopName: 'Payloads', location: 'space', fetch: false }),
 ];
 
 for (const a of AREAS) a.location ||= 'town';

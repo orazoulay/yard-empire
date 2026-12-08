@@ -51,6 +51,10 @@ export const MEASURES = {
   rush: { name: 'rush orders delivered in time', one: 'rush order delivered in time' },
   exported: { name: 'goods exported' },
   worldboxes: { name: 'world containers made', one: 'world container made' },
+  spaceOpen: { name: 'yards of the Space Industry open', one: 'yard of the Space Industry open' },
+  spaceBuilt: { name: 'yards of the Space Industry built to the last upgrade', one: 'yard of the Space Industry built to the last upgrade' },
+  missions: { name: 'space missions launched', one: 'space mission launched' },
+  launches: { name: 'space missions launched in all your companies', one: 'space mission launched in all your companies' },   // the legacy's count: no milestone of its own
 };
 /** "5 contracts delivered", "$1M earned in total": a milestone in words. `fmt` formats the number. */
 export const milestoneText = (m, fmt) => {
@@ -59,12 +63,12 @@ export const milestoneText = (m, fmt) => {
 };
 const steps = (measure, pairs) => pairs.map(([at, xp]) => ({ id: `${measure}:${at}`, measure, at, xp }));
 export const MILESTONES = [
-  ...steps('yards', [[2, 100], [3, 60], [4, 80], [6, 150], [8, 250], [10, 400], [12, 600], [14, 900], [16, 1500], [18, 2000], [20, 3000], [22, 4000], [24, 5000], [26, 6000], [28, 7000]]),
+  ...steps('yards', [[2, 100], [3, 60], [4, 80], [6, 150], [8, 250], [10, 400], [12, 600], [14, 900], [16, 1500], [18, 2000], [20, 3000], [22, 4000], [24, 5000], [26, 6000], [28, 7000], [30, 8000], [32, 9000]]),
   ...steps('workers', [[4, 50], [12, 150], [24, 400], [32, 700], [40, 1000]]),
   ...steps('income', [[1e5, 60], [1e6, 120], [1e7, 250], [1e8, 500], [1e9, 1000], [1e10, 2000], [1e11, 4000], [1e12, 8000]]),
   ...steps('contracts', [[1, 40], [5, 100], [15, 250], [40, 500], [100, 1000], [250, 2000], [500, 4000]]),
   ...steps('research', [[1, 40], [5, 200], [13, 600], [23, 1500]]),
-  ...steps('routes', [[1, 60], [4, 200], [11, 800], [19, 1200], [25, 1500], [35, 1800]]),
+  ...steps('routes', [[1, 60], [4, 200], [11, 800], [19, 1200], [25, 1500], [35, 1800], [43, 2200]]),
   // The newer content. Experience is in line with the steps above: a first step is worth 60 to 150, and the last
   // of a ladder, which takes days of play, 800 to 1,000. 6,610 in all, a sixth of what the older milestones give.
   ...steps('market', [[1000, 150], [10000, 400], [100000, 1000]]),      // a finished Automobile Factory sends about 1,800 cars an hour to its shop
@@ -74,6 +78,9 @@ export const MILESTONES = [
   ...steps('rush', [[1, 60], [10, 250], [50, 800]]),
   ...steps('exported', [[1000, 150], [10000, 400], [100000, 1000]]),    // a full hold of 600 is a voyage: 100,000 goods are a few days of sailing
   ...steps('worldboxes', [[100, 150], [1000, 400], [10000, 1000]]),     // the World Hub of stage 5: one world container holds a good of every place
+  ...steps('spaceOpen', [[1, 300], [4, 700]]),                          // the Space Industry, the second part of stage 5: its first yard and all four
+  ...steps('spaceBuilt', [[4, 900]]),
+  ...steps('missions', [[1, 400], [4, 1000], [8, 2500]]),               // missions launched: the first, the half, and the deep space probe
 ];
 
 export const WAREHOUSE = { capacity: 60 };   // of each item, before research
@@ -276,6 +283,7 @@ export const TABS = [
   { id: 'construction', name: 'Construction', unlock: { yards: 20 }, hint: 'Open the first 20 yards to start building.' },   // the building site (js/data/builds.js)
   { id: 'ranking', name: 'Ranking', icon: '🏆' },
   { id: 'port', name: 'Port', unlock: { location: 'region' }, hint: 'Open the International Region to export by sea.' },   // the ships of the Port (js/hq/port.js)
+  { id: 'spaceport', name: 'Spaceport', unlock: { location: 'space' }, hint: 'Open the Space Industry to launch missions.' },   // the rockets of the pad (js/hq/spaceport.js)
   { id: 'records', name: 'Records' },
   { id: 'advisor', name: 'Advisor' },
 ];
@@ -300,7 +308,11 @@ export const LOCATIONS = [
     pitch: 'Across the strait, the world\'s goods meet. Containers, freight wagons and air freight carry what your other yards make, and the World Hub fills a container with goods of Lumber Town, the Metropolis and the region.',
     opens: 'Finish the Aircraft Factory and reach the rank Global Business Empire, then pay for the bridge at its gate.',
     needs: [{ text: 'Finish the Aircraft Factory', yard: 'aircraft' }, { text: 'Reach the rank Global Business Empire', rank: 7 }],
-    later: ['Space Industry', 'Research Institutes'] },
+    later: ['Research Institutes'] },
+  { id: 'space', name: 'Space Industry', stage: 5, playable: true, icon: '🚀',
+    pitch: 'South of the island, rocket parts are made of the world\'s goods, and the spaceport launches one mission after another: a satellite, a space station, a moon base, Mars.',
+    opens: 'Finish the World Hub, then pay for the spaceport at its gate.',
+    needs: [{ text: 'Finish the World Hub', yard: 'worldhub' }] },
 ];
 
 // ---------------------------------------------------------------- managers (phase 2)
@@ -396,6 +408,16 @@ export const ACHIEVEMENTS = [
   { id: 'acrossBridge', name: 'Over the bridge', desc: 'Open a yard of Global Logistics', measure: 'globalOpen', at: 1, xp: 250 },
   { id: 'firstWorldbox', name: 'The whole world in a box', desc: 'Make a world container', measure: 'worldboxes', at: 1, xp: 300 },
   { id: 'globalBuilt', name: 'Global network', desc: 'Build all four yards of Global Logistics to the last upgrade', measure: 'globalBuilt', at: 4, xp: 450 },
+  // Eight for the Space Industry's missions, one for each (js/data/missions.js): 3,300 experience. The four of the missions
+  // in between came last and are small: 1,500 together, under 1% of the 250,000 of Industry Legend.
+  { id: 'firstLaunch', name: 'Liftoff', desc: 'Launch your first mission', measure: 'missions', at: 1, xp: 300 },
+  { id: 'farStars', name: 'Far stars', desc: 'Launch the space telescope', measure: 'missions', at: 2, xp: 300 },
+  { id: 'spaceStation', name: 'A room in orbit', desc: 'Launch the space station', measure: 'missions', at: 3, xp: 350 },
+  { id: 'moonLander', name: 'Touchdown', desc: 'Launch the Moon lander', measure: 'missions', at: 4, xp: 400 },
+  { id: 'moonBase', name: 'A home on the Moon', desc: 'Launch the Moon base', measure: 'missions', at: 5, xp: 400 },
+  { id: 'asteroidMine', name: 'Ore from the sky', desc: 'Launch the asteroid mining mission', measure: 'missions', at: 6, xp: 450 },
+  { id: 'redPlanet', name: 'The red planet', desc: 'Launch the Mars mission', measure: 'missions', at: 7, xp: 500 },
+  { id: 'deepSpace', name: 'Beyond the Sun', desc: 'Launch the deep space probe', measure: 'missions', at: 8, xp: 600 },
 ];
 
 // ---------------------------------------------------------------- selling the company (phase 4)

@@ -1,7 +1,7 @@
 // Bootstrap: builds the Game and starts it. What the Game does lives in js/game/ (one file for each topic, mixed in below).
 import './errors.js';   // platform: first, so the "Something went wrong" sheet is listening while everything else starts
 import * as THREE from 'three';
-import { createWorld, skyLight } from './world.js';
+import { createWorld, skyLight, islandRect, ISLAND_PLACES } from './world.js';
 import { setAnisotropy } from './textures.js';
 import { createRenderer } from './engine/renderer.js';
 import { AutoQuality } from './engine/quality.js';
@@ -21,6 +21,7 @@ import { Company } from './sim/company.js';
 import { Headquarters } from './hq.js';
 import { PRESTIGE } from './data/company.js';
 import { SITE } from './data/builds.js';
+import { SPACE } from './data/missions.js';
 import { AREAS, ITEMS, RECIPES, BASE_CAPACITY, allUpgrades, doorOf } from './data/areas.js';
 import { Settings } from './settings.js';
 import { Sfx } from './audio.js';
@@ -30,6 +31,7 @@ import { Trucks } from './trucks.js';
 import { Ships } from './ship.js';
 import { YardLife } from './yardlife.js';
 import { Site, SiteSign } from './site.js';
+import { Pad } from './rocket.js';
 import { Builders } from './builders.js';
 import { ZoomControl } from './zoom.js';
 import { View } from './view.js';
@@ -58,6 +60,7 @@ import { MovementMethods } from './game/movement.js';
 import { FeedbackMethods } from './game/feedback.js';
 import { CompanyChoresMethods, today, SOLD_KEY } from './game/company-chores.js';
 import { SiteMethods } from './game/site.js';
+import { SpaceportMethods } from './game/spaceport.js';
 import { ObjectiveMethods } from './game/objective.js';
 import { SavingMethods } from './game/saving.js';
 import { OverviewMethods } from './game/overview.js';
@@ -83,10 +86,10 @@ class Game {
     const coast = AREAS.filter(a => a.location === 'region').map(a => a.bounds);
     this.seaZ = coast.length ? Math.max(...coast.map(r => r.maxZ)) : null;
     // The yards of Global Logistics lie on an island across the strait, reached by the bridge the Aircraft Factory's gate
-    // builds (js/area.js). The world is made of the mainland's yards, as before them, and the island is added to it.
-    const far = AREAS.filter(a => a.location === 'global').map(a => a.bounds);
-    const island = far.length ? { minX: Math.min(...far.map(r => r.minX)), maxX: Math.max(...far.map(r => r.maxX)), minZ: Math.min(...far.map(r => r.minZ)), maxZ: Math.max(...far.map(r => r.maxZ)) } : null;
-    const { scene, camera, updateCamera, sun, hemi, setDetail } = createWorld(AREAS.filter(a => a.location !== 'global').map(a => ({ ...a.bounds, city: a.location !== 'town' })), [SITE.plot, SITE.park], { seaZ: this.seaZ, south: !coast.length, island });
+    // builds (js/area.js), and the Space Industry's row is joined to it on the south, with the spaceport's pad below it.
+    // The world is made of the mainland's yards, as before them, and the island is added to it (js/world.js, islandRect).
+    const island = islandRect(AREAS, [SPACE.plot]);
+    const { scene, camera, updateCamera, sun, hemi, setDetail } = createWorld(AREAS.filter(a => !ISLAND_PLACES.includes(a.location)).map(a => ({ ...a.bounds, city: a.location !== 'town' })), [SITE.plot, SITE.park], { seaZ: this.seaZ, south: !coast.length, island });
     this.scene = scene; this.camera = camera; this.updateCamera = updateCamera;
     scene.environment = skyLight(this.renderer);
     this.sun = sun;
@@ -131,6 +134,12 @@ class Game {
     this.siteSign = new SiteSign(this.labels);
     this.builders = new Builders(scene);
     this.syncSite();
+    // The spaceport's pad south of the Payload Hall (js/rocket.js): the rocket of the mission being built, its sign, and
+    // the launch being counted down or flying (js/game/spaceport.js; a picture only, never saved).
+    this.spacePad = new Pad(scene);
+    this.spaceSign = new SiteSign(this.labels);
+    this.liftoff = null; this.launches = []; this.padAsked = false;   // launches: those waiting for the one in the air
+    this.syncPad();
 
     this.player = new Character(scene, { pack: true });
     this.pet = new Pet(scene);   // the Yard Dog or a pet of More pets, when the server says it is owned
@@ -234,7 +243,7 @@ class Game {
 }
 
 // The Game is the sum of its parts: each file in js/game/ adds its methods, and `this` is the Game in all of them.
-mix(Game, LoopMethods, CameraMethods, OverviewMethods, GraphicsMethods, MovementMethods, FeedbackMethods, CompanyChoresMethods, SiteMethods, ObjectiveMethods, SavingMethods, LooksMethods, StoreMethods);
+mix(Game, LoopMethods, CameraMethods, OverviewMethods, GraphicsMethods, MovementMethods, FeedbackMethods, CompanyChoresMethods, SiteMethods, SpaceportMethods, ObjectiveMethods, SavingMethods, LooksMethods, StoreMethods);
 
 // Find out who is playing before the game loads their save. Without a server this resolves at once as a guest.
 // In the app: the game's files have all loaded, which is the first thing a new set fetched from the site has to prove.
