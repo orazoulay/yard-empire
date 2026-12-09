@@ -550,7 +550,7 @@ export class Company {
     if (this.founded && this.costPerSec > 0) this.owe(this.costPerSec * dt, dt);
     if (this.market.open && this.marketOpen()) this.market.tick(dt);   // the market's clock is play time: it stands still while the player is away
     if (this.port.open) this.shipsHome(this.port.tick(dt));   // a voyage is play time, like the market's clock
-    if (this.motivationOn) this.wearBy(dt);                    // dt is seconds of work: the loop hands a hidden page 5% of its time
+    if (this.motivationOn) this.wearBy(dt);                    // dt is seconds of work: the loop hands a hidden page 0.5% of its time
     else if (this.paceNow !== 1) this.applyMods();             // the site closed (the company was sold): nobody is slowed
     this.clock += dt;
     if (this.clock < SLOW_TICK) return;

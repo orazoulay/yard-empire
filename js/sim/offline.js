@@ -6,7 +6,7 @@
 // frames that still arrive while the page is hidden run the rules at the same pace (js/game/loop.js).
 
 export const OFFLINE_CAP_SECONDS = 4 * 3600;   // at most 4 hours are paid
-export const OFFLINE_EFFICIENCY = 0.05;        // out of sight the workers slow right down: 5% of their speed (the owner's figure, 20 November 2026; it was a half)
+export const OFFLINE_EFFICIENCY = 0.005;       // out of sight the workers all but stop: 0.5% of their speed (the owner's figure, 9 December 2026; it was 5% from 20 November, and a half before)
 export const OFFLINE_MIN_SECONDS = 60;         // shorter absences are ignored
 
 /** Smoothed dollars-per-second of worker sales (exponential moving average, ~45 s memory). */
@@ -52,9 +52,9 @@ export function offlineEarnings({ rate, lastSeen, now, costs = 0, share = OFFLIN
   return { earned: Math.floor(net * seconds * share), seconds: Math.floor(seconds), capped: away > cap };
 }
 
-/** A share of the workers' pace as a percentage: 5%, 7.5%, 60%. One decimal at most, so that a small share still shows what an Accountant adds. */
+/** A share of the workers' pace as a percentage: 0.5%, 0.75%, 0.88%, 60%. Two decimals at most, so that a share under one percent still shows what an Accountant adds. */
 export function shareText(share) {
-  return +(share * 100).toFixed(1) + '%';
+  return +(share * 100 + 1e-9).toFixed(2) + '%';   // the small push keeps 0.875 from being written 0.87 where the product fell a hair short
 }
 
 export function formatAway(seconds) {

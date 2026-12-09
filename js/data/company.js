@@ -228,8 +228,8 @@ export const RESEARCH = [
     effect: { type: 'mult', stat: 'upkeep', value: 0.5 } },
   { id: 'salesoffice', cat: 'finance', name: 'Sales office', desc: 'Run two contracts at the same time', cost: 150000, rank: 2,
     effect: { type: 'add', stat: 'contractSlots', value: 1 } },
-  { id: 'nightshift', cat: 'automation', name: 'Night shift', desc: 'While you are away, workers earn 6% for up to 6 hours', cost: 400000, rank: 3,
-    effect: { type: 'set', values: { offlineShare: 0.06, offlineCap: 6 * 3600 } } },   // a fifth more than the ordinary share (js/sim/offline.js), and two hours more
+  { id: 'nightshift', cat: 'automation', name: 'Night shift', desc: 'While you are away, workers earn 0.6% for up to 6 hours', cost: 400000, rank: 3,
+    effect: { type: 'set', values: { offlineShare: 0.006, offlineCap: 6 * 3600 } } },   // a fifth more than the ordinary share (js/sim/offline.js), and two hours more
   { id: 'payroll', cat: 'workforce', name: 'Payroll system', desc: 'Wages are 25% lower', cost: 900000, rank: 3, needs: ['training'],
     effect: { type: 'mult', stat: 'wage', value: 0.75 } },
   { id: 'negotiation', cat: 'finance', name: 'Negotiation', desc: 'Contracts pay 20% more', cost: 2000000, rank: 3, needs: ['salesoffice'],
