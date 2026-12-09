@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://mrxszsbwtsnhmfufyjmt.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Statistics · Yard Empire</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+  <link rel="stylesheet" href="owner.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">YARD <span>EMPIRE</span></a>
+    <div class="range" role="group" aria-label="How many days">
+      <button type="button" data-days="7">7 days</button>
+      <button type="button" data-days="30" aria-pressed="true">30 days</button>
+      <button type="button" data-days="90">90 days</button>
+    </div>
+  </header>
+  <p id="say" class="say" role="status">Loading…</p>
+  <main id="blocks" hidden></main>
+  <script type="module" src="owner.js"></script>
+</body>
+</html>

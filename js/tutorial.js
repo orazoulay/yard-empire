@@ -1,6 +1,7 @@
 // @ts-check
 // First-run tutorial: four steps driven by game state, shown in the objective card.
 import { fmt } from './format.js';
+import { stats } from './stats.js';
 
 const WORKER = 'worker1';   // the first purchase of the game: the tutorial ends when it is made
 const STEPS = [
@@ -32,16 +33,18 @@ export class Tutorial {
     // A player who left with the worker paid in part comes back to the last step, not to the first.
     this.step = this.active && (game.econ.paid[WORKER] || 0) > 0 ? LAST : 0;
     this.state = { delivered: false, cashAtStart: game.econ.cash };
+    this.replay = false;   // "Replay tutorial" in the settings: not the first minutes of a new player
   }
 
   restart() {
-    this.active = true; this.step = 0;
+    this.active = true; this.step = 0; this.replay = true;
     this.state = { delivered: false, cashAtStart: this.game.econ.cash };
     this.game.econ.tutorialDone = false;
   }
 
   finish(skipped = false) {
     if (!this.active) return;
+    if (skipped) this.tell(0);
     this.active = false;
     this.game.econ.tutorialDone = true;
     this.game.save();
@@ -55,9 +58,13 @@ export class Tutorial {
     if (saw && (saw.sim.inputs > 0 || saw.sim.busy || saw.sim.outputs > 0)) s.delivered = true;
     while (this.active && STEPS[this.step].done(g, s)) {
       this.step++;
+      this.tell(this.step);
       if (this.step >= STEPS.length) this.finish();
     }
   }
+
+  /** Play statistics (js/stats.js): step `n` of 4 is done, or 0 for a skipped tutorial. Only in the visit that began as a first one. */
+  tell(n) { if (stats.first && !this.replay) stats.note('tutorial', n); }
 
   /** The last step as the money stands now, or null on the steps before it. */
   hire() {

@@ -4,6 +4,7 @@
 // tip and the first step while three.js and the game's own files are still arriving. The game then
 // reports the steps it really takes: files loaded, save found, yard built.
 import { pickTip } from './ui-logic.js';
+import { stats } from './stats.js';
 
 const STARTED_KEY = 'lumber-tycoon-started';   // set once the player has pressed Start (or was already playing)
 /** The steps in order, with how far along the bar is when each one begins. */
@@ -23,6 +24,10 @@ class Loading {
     const keyboard = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
     $('l-tip').textContent = pickTip(Math.random(), { keyboard });
     this.step(0);
+    // Play statistics (js/stats.js): the page was opened. A first visit is one where nobody has pressed Start in this browser.
+    let first = false;
+    try { first = !localStorage.getItem(STARTED_KEY); } catch { /* private mode: not counted as a first visit */ }
+    stats.open(first);
   }
   /** Begin step `n` (0 to 3). Steps only go forward. */
   step(n) {
@@ -58,13 +63,14 @@ class Loading {
     this.done = true;
     clearTimeout(this.slowTimer);
     this.step(STEPS.length - 1);
+    stats.note('ready', Math.round((globalThis.performance?.now?.() ?? 0) / 1000));   // seconds from the page's start to the game being ready
     const el = $('loading');
     const leave = () => { this.gone = true; el.classList.add('done'); try { localStorage.setItem(STARTED_KEY, '1'); } catch { /* private mode */ } };
     if (!first) { leave(); return; }
     $('l-pitch').textContent = `Collect, craft and sell your way from one sawmill to a company of ${yards} yards.`;
     $('l-load').hidden = true; $('l-start').hidden = false;
     const begin = $('l-begin');
-    begin.addEventListener('click', () => { begin.blur(); leave(); onStart?.(); }, { once: true });   // focus must not stay on a button that is fading away
+    begin.addEventListener('click', () => { begin.blur(); leave(); stats.note('start'); onStart?.(); }, { once: true });   // focus must not stay on a button that is fading away
     begin.focus({ preventScroll: true });
     // Someone who already plays on another device signs in here, before a new game starts under their feet.
     const signIn = $('l-signin');

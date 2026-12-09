@@ -26,6 +26,7 @@ export function readSettings(saved) {
     graphics: GRAPHICS.includes(s.graphics) ? s.graphics : 'auto',
     reduceMotion: s.reduceMotion === true, largeText: s.largeText === true,
     batterySaver: s.batterySaver === true,   // fewer pictures a second (js/engine/pace.js): off until the player asks
+    stats: s.stats !== false,   // play statistics (js/stats.js): nameless counts, on until the player switches them off
     moveHintSeen: s.moveHintSeen === true,
   };
 }

@@ -1,7 +1,9 @@
 // The safety net. An uncaught error, a promise nobody handled or a script that did not load would otherwise
 // leave the player looking at a frozen screen. This notices it and shows one calm sheet: reload, copy the
-// details, or keep playing. Nothing is stored and nothing is sent anywhere: the details exist only so the
-// player can pass them on.
+// details, or keep playing. This file stores nothing and calls no server: the details exist so the player can
+// pass them on. What it shows is also told to the page as a 'yard:error' event, which the play statistics
+// (js/stats.js) note as the error's text and place, without the player, unless "Play statistics" is switched
+// off in the settings.
 //
 // It imports nothing, so it cannot be taken down by the thing it watches, and js/main.js imports it first,
 // so it is already listening while every other module starts. It cannot see a failure that stops main.js
@@ -109,6 +111,7 @@ function build() {
 }
 
 function show(problem) {
+  try { dispatchEvent(new CustomEvent('yard:error', { detail: { text: problem.message, place: problem.where } })); } catch { /* the net must never throw itself */ }
   if (problems.length < MAX_KEPT) problems.push(problem);
   if (sheet && sheet.open) { details.textContent = report(); return; }
   if (shown) return;   // once per visit: a player who chose to keep playing is not asked again

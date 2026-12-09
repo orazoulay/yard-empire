@@ -6,7 +6,7 @@
 //
 // VERSION and PRECACHE are written by tools/make_precache.py: run it after adding, removing or changing a file
 // (tests/pwa.test.mjs fails when they are out of date). tools/make_site.py runs it on the folder it publishes.
-const VERSION = 'v1093283639200';
+const VERSION = 'v502400717017';
 const SHELL = 'lumber-shell-' + VERSION;
 
 const PRECACHE = [
@@ -154,6 +154,7 @@ const PRECACHE = [
   'js/site.js',
   'js/sky.js',
   'js/stations.js',
+  'js/stats.js',
   'js/textures.js',
   'js/trucks.js',
   'js/tutorial.js',
@@ -210,10 +211,11 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
-    // Accounts and the admin portal are live data: never answered from the cache.
+    // Accounts and the admin portal are live data: never answered from the cache. Nor is the owner's page for play
+    // statistics (owner/): it is no part of the game, is never kept, and offline it is not answered with the game.
     // Also when the game sits below a path (scope /yard-empire/) and the address is the host's own /api/...
     const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-    if (/^(?:api|admin)(?:\/|$)/.test(path) || /^\/(?:api|admin)(?:\/|$)/.test(url.pathname)) return;
+    if (/^(?:api|admin|owner)(?:\/|$)/.test(path) || /^\/(?:api|admin|owner)(?:\/|$)/.test(url.pathname)) return;
     // A request that carries credentials of its own is never kept, and a range request is the media element's business.
     if (request.headers.has('authorization') || request.headers.has('range')) return;
     event.respondWith(networkFirst(event, request));

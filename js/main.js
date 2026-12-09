@@ -38,6 +38,8 @@ import { View } from './view.js';
 import { RateMeter } from './sim/offline.js';
 import { initPwa } from './pwa.js';
 import { initNative } from './native.js';
+import { stats } from './stats.js';
+import { isNativeApp } from './pwa-detect.js';
 import { updater } from './update.js';            // the Android app's own updater; null in a browser
 import { Account } from './account.js';
 import { CLOUD } from './config.js';
@@ -264,3 +266,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) game
 addEventListener('yard:sync', e => { if (e.detail?.ok && !game.credits.online) game.credits.refresh(); });
 initPwa();
 initNative(game);
+// Play statistics (js/stats.js): how smoothly the game drew, read every ten seconds while it draws at its own pace
+// (not with the battery saver, and not while it rests), and noted with the graphics level as the game is left. After the
+// game is shown again the meter still holds the hidden gap among its last 120 frames, so no reading is taken until 3
+// seconds have passed and 120 more frames were drawn.
+let shownAgain = 0, framesAgain = 0;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { shownAgain = performance.now(); framesAgain = game.stats.n; } });
+setInterval(() => { const t = performance.now(); if (!document.hidden && t - shownAgain >= 3000 && game.stats.n - framesAgain >= 120 && !game.pace.saver && !game.pace.resting(t)) stats.sample(game.stats.read().fps); }, 10000);
+stats.onLeave = () => stats.smooth(game.quality?.name);
+// The player's switch as the game holds it: where the storage cannot be written the settings keep it in memory only.
+stats.muted = !game.settings.stats;
+game.settings.onChange(s => { stats.muted = !s.stats; });
+// The owner's page (owner/): its link shows in the settings for an owner only, and on the website: the Android app does not carry the page.
+game.credits.onChange(() => { const link = document.getElementById('link-stats'); if (link) link.hidden = !(game.credits.isOwner && !isNativeApp()); });

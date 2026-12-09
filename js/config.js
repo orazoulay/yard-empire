@@ -14,4 +14,7 @@ export const CLOUD = {
   // Google's client ID of this game (the one of type "Web application"), for "Continue with Google" (js/google.js).
   // Public, like the key above. Left empty, the game offers no Google sign-in at all.
   google: '977259213570-gooerk5c0qdm38hure2dt5g1tlsr2jej.apps.googleusercontent.com',
+  // Where the game is the released one. Play statistics (js/stats.js) are sent only from a page on one of these hosts
+  // and from the Android app: the owner's local game and the test tools send nothing.
+  statsHosts: ['orazoulay.github.io'],
 };

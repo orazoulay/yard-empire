@@ -14,7 +14,7 @@
   </header>
 
   <h1>Privacy policy</h1>
-  <p class="updated">Last updated: 23 November 2026</p>
+  <p class="updated">Last updated: 9 December 2026</p>
 
   <p>Yard Empire is a game about building yards and a company. This page says what the game keeps about you, why, and how to have it removed. The short version: without an account, your saved game is kept on our server under a random number that your device made, and nothing else about you is. An account stores your email, a username and your saved game, so that you can play on any device.</p>
 
@@ -36,18 +36,33 @@
     <tr><td><b>Leaderboard figures</b></td><td>Only if you choose to join: your username, company value, number of yards and legacy stars are shown to other players, and whether your company bought something with credits that changes what it earns (its line is then marked "boosted"). The game asks you once whether you want to join; you can join or leave at any time.</td></tr>
     <tr><td><b>Credits</b></td><td>Only with an account: your credit balance, what you got with them, and a record of each time credits were given to you or spent (how many, what for, and when). They are kept by our server so that they cannot be lost or changed by mistake. No payment is involved: credits cannot be bought.</td></tr>
     <tr><td><b>A sign-in pass on your device</b></td><td>So that you stay signed in. It is kept in the game's own storage and removed when you sign out.</td></tr>
-    <tr><td><b>Dates</b></td><td>When the account was made, when it last saved, and when a game that moved into it was first saved as a guest (with the number it had), to keep the service running and to spot misuse.</td></tr>
+    <tr><td><b>A number for this device</b></td><td>A random number made on your device and kept with your saved game, so that one device plays at a time and two devices do not overwrite each other. It says nothing about the device itself.</td></tr>
+    <tr><td><b>Dates</b></td><td>When the account was made, when it last saved, and when a game that moved into it was first saved as a guest (with the number it had), to keep the service running and to spot misuse. Also the days on which a saved game of yours reached the server, kept for the credit tasks that count them, until the account is deleted.</td></tr>
   </table>
-  <p>The game has no advertising, no analytics and no tracking. It does not read your contacts, your location, your photos or anything else on your device. It loads nothing from other sites while you play, with one exception: on the website, when the account form is shown to a player who is not signed in, or when a player who signed in with Google opens "Delete my account", the "Continue with Google" button is loaded from Google, so that it can be offered. Google's servers then see the internet address the request comes from, as any site does. The Android app loads nothing from Google's site: it asks the phone's own account chooser.</p>
+  <p>The game has no advertising and no tracking: nothing follows you to other sites, and the play statistics cannot tell one day's visitor from the next. It does not read your contacts, your location, your photos or anything else on your device. It loads nothing from other sites while you play, with one exception: on the website, when the account form is shown to a player who is not signed in, or when a player who signed in with Google opens "Delete my account", the "Continue with Google" button is loaded from Google, so that it can be offered. Google's servers then see the internet address the request comes from, as any site does. The Android app loads nothing from Google's site: it asks the phone's own account chooser.</p>
+
+  <h2>Play statistics</h2>
+  <p>To see how the game is played and to fix what goes wrong, the game counts. It counts without names: nothing below is kept with your account or your saved game.</p>
+  <ul>
+    <li>That the game was opened, loaded and left, how many seconds it took to load, how long it was shown, and whether it was a first visit.</li>
+    <li>The first steps of a new game: Start, the four steps of the tutorial, and whether the tutorial was skipped.</li>
+    <li>Whether you play on the website, as an installed web app or in the Android app; the game's version; the site you came from, by its name only; and a short code, when the link that brought you had one.</li>
+    <li>How smoothly the game ran (pictures per second) and which graphics level it used.</li>
+    <li>Errors the game runs into, at most five in a visit: the text of each and where in the game's code it happened. The game shows you the first one; the others are noted without a new message.</li>
+  </ul>
+  <p>To count people and not openings, our server mixes the internet address your request comes from with your browser's name and a secret of the day, which it throws away when the first count of the next day (world time) reaches it. Only the mixed result is kept, and it goes at the same moment. The address is not stored, and nothing lets us tell that you were here yesterday.</p>
+  <p>Our server also counts the saved games it keeps: how many were played on a day, how many came back, and how far they got. These are counts, plus one nameless line each time a saved game reaches a new yard, rank or launch (the day, the day the game began, how often the company was sold and the minutes played). None of them carries your account or your saved game's number.</p>
+  <p>You can switch the counting off in the game: Settings, "Play statistics". The game then sends none of the above. The counts of saved games are still made, since they carry no name and no number of yours.</p>
 
   <h2>Where it is kept</h2>
-  <p>Accounts and saved games are stored with <b>Supabase</b>, our hosting provider, on servers in the European Union. Like any internet service, their servers see the internet address a request comes from, and may keep it in logs for a limited time for security.</p>
+  <p>Accounts and saved games are stored with <b>Supabase</b>, our hosting provider, on servers in the European Union. The play statistics are kept there too. Like any internet service, their servers see the internet address a request comes from, and may keep it in logs for a limited time for security.</p>
   <p>The game's own files come from our site, which is hosted by <b>GitHub Pages</b>. The Android app fetches new versions of those files from there too. GitHub's servers see the internet address a request comes from, as any host does; nothing about you or your game is sent with these requests.</p>
   <p>We do not sell your data and do not share it with anyone else, unless the law requires us to.</p>
 
   <h2>How long it is kept</h2>
   <p>For as long as you have the account. When you delete the account, your email, username, saved game and leaderboard entry are removed from our systems together, straight away. Routine backups kept by our hosting provider, where there are any, are replaced on their own schedule.</p>
   <p>Without an account: until "Reset progress", or 180 days after the game was last saved (14 days, when it was saved only once).</p>
+  <p>Play statistics: the mixed mark of a visitor and the secret of the day are removed when the first count of the next day (world time) reaches our server. Errors are kept 90 days. The counts and the lines for yards, ranks and launches have no set end; they carry no name and no number of yours.</p>
 
   <h2>Your choices</h2>
   <ul>

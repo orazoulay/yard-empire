@@ -1,0 +1,75 @@
+/* The owner's page for play statistics. One column on a phone, two from 900px. The colours are the legal pages'
+   (legal/legal.css), so the game's own pages look alike; the font is the game's own, from this site. The bars' green is
+   the legal pages' green stepped down once, so that it sits in the band a chart colour needs on this dark ground. */
+@import url('../css/fonts.css');
+:root {
+  --bg: #0e1319; --surface: #141a23; --raised: #1c2531; --line: rgba(255, 255, 255, .12);
+  --ink: #f1f3f6; --ink2: #a7b0bd; --gold: #e3b341; --down: #f0706a; --up: #4cc38a;
+  --bar: #38a873; --bar-hi: #4cc38a; --bar-track: rgba(56, 168, 115, .22); --grid: rgba(255, 255, 255, .08); --axis: rgba(255, 255, 255, .22);
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); font: 16px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0 auto; max-width: 1100px; padding: 16px 16px 48px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 800; letter-spacing: .06em; color: var(--gold); text-decoration: none; }
+.brand span { color: #fff; }
+.range { display: flex; gap: 6px; }
+.range button { font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 8px; cursor: pointer; }
+.range button:hover { background: var(--raised); color: var(--ink); }
+.range button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.say { color: var(--ink2); font-size: 14px; margin: 12px 0; }
+.say[hidden] { display: none; }
+main { display: grid; gap: 16px; transition: opacity .2s; }
+main[hidden] { display: none; }
+main.busy { opacity: .5; }   /* asking again: what was there stays, dimmed, until the new answer comes */
+@media (min-width: 900px) { main { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+h2 { margin: 0 0 10px; font-size: 18px; }
+h3 { margin: 18px 0 6px; font-size: 14px; color: var(--ink2); font-weight: 600; }
+.big { font-size: 52px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; }
+.big small { display: block; margin-top: 4px; font-size: 14px; line-height: 1.45; font-weight: 400; letter-spacing: 0; color: var(--ink2); }
+.row { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 12px 0 4px; }
+.row div b { display: block; font-size: 22px; font-weight: 600; }
+.row div span { color: var(--ink2); font-size: 13px; }
+figure.chart { margin: 12px 0 0; }
+.plot { width: 100%; min-height: 150px; }
+.plot svg { display: block; width: 100%; height: 150px; touch-action: pan-y; }
+.plot rect.mark { fill: var(--bar); }
+.plot rect.mark.on { fill: var(--bar-hi); }
+.plot rect.hit { fill: transparent; }
+.plot line.grid { stroke: var(--grid); stroke-width: 1; }
+.plot line.axis { stroke: var(--axis); stroke-width: 1; }
+.plot text { fill: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.readout { font-size: 13px; color: var(--ink2); margin-top: 4px; min-height: 1.45em; }
+.readout b { color: var(--ink); font-weight: 600; }
+details { margin-top: 4px; font-size: 13px; color: var(--ink2); }
+summary { cursor: pointer; width: max-content; }
+details .scroll { max-height: 280px; overflow-y: auto; margin-top: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--ink); }
+th:first-child, td:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 4.5em; }
+th { color: var(--ink2); font-weight: 600; }
+.scroll { overflow-x: auto; }
+.meters { display: grid; grid-template-columns: minmax(96px, max-content) minmax(60px, 1fr) max-content; gap: 10px 12px; align-items: center; font-size: 14px; }
+.meter { display: contents; }
+.meter > span:first-child { max-width: 12em; }
+.meter > span:last-child { text-align: right; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter i { display: block; height: 10px; border-radius: 5px; background: var(--bar-track); position: relative; overflow: hidden; }
+.meter i b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--bar); }
+.gate { margin: 8px 0; color: var(--ink2); font-size: 14px; }
+.gate b { display: inline-block; min-width: 2.4em; color: var(--ink); }
+.gate em { font-style: normal; font-weight: 600; }
+.gate.met em { color: var(--up); }
+.gate.open em { color: var(--gold); }
+.note { color: var(--ink2); font-size: 13px; margin: 10px 0 0; }
+ol.errors { list-style: none; margin: 0; padding: 0; }
+ol.errors li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+ol.errors small { display: block; margin-top: 2px; color: var(--ink2); font-size: 13px; }
+@media (max-width: 520px) {
+  body { padding: 12px 12px 40px; }
+  section { padding: 14px 12px; }
+  table { font-size: 13px; }
+  th, td { padding: 6px 5px; }
+  .big { font-size: 48px; }
+}

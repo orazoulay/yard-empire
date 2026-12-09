@@ -308,6 +308,7 @@ export class Hud {
     bindToggle('btn-haptics', 'haptics', 'Vibration');
     bindToggle('btn-text', 'largeText', 'Larger text');
     bindToggle('btn-saver', 'batterySaver', 'Battery saver');   // fewer pictures a second: js/engine/pace.js
+    bindToggle('btn-stats', 'stats', 'Play statistics');   // nameless counts for the owner: js/stats.js reads the switch
     const motion = $('btn-motion');
     renders.push(() => {
       // When the device itself asks for less motion the game follows, and the switch has nothing left to decide.

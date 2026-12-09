@@ -137,7 +137,10 @@
           <button id="btn-account" class="sheet-btn account" hidden></button>
           <button id="btn-install" class="sheet-btn install" hidden>Install app</button>
           <div id="ios-install" class="sheet-note" hidden>To install on iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b>.</div>
+          <button id="btn-stats" class="sheet-btn toggle">Play statistics: On</button>
+          <div class="sheet-note small">Nameless counts that help improve the game. Nothing identifies you.</div>
           <a id="link-privacy" class="sheet-btn link" href="legal/privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+          <a id="link-stats" class="sheet-btn link" href="owner/" target="_blank" rel="noopener" hidden>Statistics</a>
         </section>
       </div>
       <button id="btn-close" class="sheet-btn primary">Back to the yard</button>

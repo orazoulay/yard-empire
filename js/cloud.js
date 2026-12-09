@@ -428,6 +428,11 @@ export function supabaseTransport(cfg, { fetch: fetch_ = (...a) => fetch(...a), 
     async 'POST credits/grant'({ username, amount, note, key }) { return creditsCall({ action: 'grant', username, amount, note, key }); },
     async 'POST credits/gift'({ key }) { return creditsCall({ action: 'gift', key }); },
     async 'POST credits/exchange'({ key, price }) { return creditsCall({ action: 'exchange', key, price }); },
+    /** The owner's page (owner/owner.js): everything it shows, in one answer. A refusal comes back as the function gave it: 401 with no sign-in, 403 for a player who is not an owner. */
+    async 'POST stats/report'({ days }) {
+      const r = await asPlayer('POST', '/functions/v1/stats', { action: 'report', days });
+      return r.ok || r.status === 401 || r.status === 403 || r.status === 0 ? r : fail(r);
+    },
     /** What the store sells, for a visitor: the catalog's table is open to read (ids and prices of what is on sale). */
     async 'GET credits/offered'() {
       const r = await send('GET', '/rest/v1/credit_items?select=id,price&active=eq.true', undefined, { as: 'visitor' });
