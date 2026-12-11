@@ -1,4 +1,4 @@
-/* The two public pages (privacy, deleting an account), in the game's colours. They stand on their own:
+/* The three public pages (privacy, the terms of use, deleting an account), in the game's colours. They stand on their own:
    one stylesheet, the game's font, and nothing from another site. */
 @import url('../css/fonts.css');
 :root {

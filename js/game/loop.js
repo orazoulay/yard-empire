@@ -1,5 +1,6 @@
-// The game loop. One frame runs the rules in even steps (step), then draws once (present); FrameClock times the
-// frames, and STEP and CATCH_UP say how long a step may be and how much time one frame may catch up.
+// The game loop. One frame lets the player walk (stroll), runs the rules in steps of one fixed size (step), then draws
+// once (present); FrameClock times the frames, TICK is the size of a step of the rules, and STEP and CATCH_UP say how
+// long a piece of the walk may be and how much time one frame may catch up.
 import { OFFLINE_MIN_SECONDS, OFFLINE_EFFICIENCY } from '../sim/offline.js';
 import { SITE } from '../data/builds.js';
 import { TUNING } from '../data/tuning.js';
@@ -11,7 +12,17 @@ export class FrameClock {
   constructor() { this.last = performance.now(); }
   getDelta() { const now = performance.now(), d = (now - this.last) / 1000; this.last = now; return d; }
 }
-export const STEP = 0.05, CATCH_UP = 0.25;   // the longest step of the rules, and the most time caught up in one frame (seconds)
+export const STEP = 0.05, CATCH_UP = 0.25;   // the longest piece of the walk (and of the rules, out of sight), and the most time caught up in one frame (seconds)
+/**
+ * The one size of a step of the rules while the game is shown, in seconds. What a company earns depends on the size of
+ * the steps: a machine, a worker and a truck each start their next piece of work at a step, and two trucks that share a
+ * maker split its goods by who asks first, so a few milliseconds more or less a step moved a finished company's income
+ * by up to a tenth either way. While a step was as long as the frame, the Battery saver's 30 pictures a second and the
+ * rest after a minute untouched (js/engine/pace.js) paid a company of 32 yards a tenth less than 60 pictures did, and
+ * 20 pictures a fifth less (measured on 9 December 2026: docs/business/ECONOMY_DESIGN.md, "The same pay at every
+ * pace"). A sixtieth is the step most screens gave the rules already.
+ */
+export const TICK = 1 / 60;
 
 /** Frame, step, present, the frame measure and the pause flag, and the yard interaction of the player. */
 export class LoopMethods {
@@ -34,8 +45,11 @@ export class LoopMethods {
   }
 
   /**
-   * One frame. The rules of the game run in even steps of at most 50 ms (step), however fast the device draws: a phone
-   * that draws 20 frames a second plays at the same speed as a screen that draws 120. Up to a quarter of a second is
+   * One frame. The rules of the game run in steps of one size (TICK), however fast the device draws: a phone that draws
+   * 20 frames a second runs three of them a frame and a screen of 120 one in every other frame, so both play at the
+   * same speed and a company earns the same on both. What a frame leaves over, or runs ahead, is at most half a step
+   * and is counted into the next (owed). The player's own walk is not a rule of the company: it takes the frame's own
+   * time (stroll), so a fast screen shows every step of it. Up to a quarter of a second is
    * caught up at once; a longer gap is a pause (time away pays for anything past a minute). Then the picture is drawn
    * once (present), with the animation timed by the real time between frames, so it moves at the same speed everywhere.
    * Out of sight the yards slow right down. A hidden page is usually not drawn at all, and what it missed is paid on
@@ -48,8 +62,17 @@ export class LoopMethods {
     const raw = this.clock.getDelta();
     if (raw > OFFLINE_MIN_SECONDS && !this.awayHeld) this.checkOffline();   // the tab slept: treat the gap as time away (not while the page load's absence is held: it is paid once)
     const pace = document.hidden ? OFFLINE_EFFICIENCY : 1;
-    const total = Math.min(raw * pace, CATCH_UP), steps = Math.max(1, Math.ceil(total / STEP - 1e-6)), dt = total / steps;
-    for (let i = 0; i < steps; i++) this.step(dt);
+    const total = Math.min(raw * pace, CATCH_UP), parts = Math.max(1, Math.ceil(total / STEP - 1e-6));
+    if (document.hidden) {   // out of sight nobody watches a walk, and the time is a two-hundredth: one small step, as before
+      this.owed = 0;
+      for (let i = 0; i < parts; i++) this.step(total / parts);
+    } else {
+      for (let i = 0; i < parts; i++) this.stroll(total / parts);
+      this.owed = (this.owed || 0) + total;
+      const ticks = Math.round(this.owed / TICK);
+      this.owed -= ticks * TICK;
+      for (let i = 0; i < ticks; i++) this.step(TICK, false);
+    }
     if (!this.paused && this.company.founded) this.hud.setCash(this.econ.cash);   // wages and upkeep drain it all the time
     this.present(Math.min(raw, 0.1));
     const work = performance.now() - began;
@@ -57,8 +80,8 @@ export class LoopMethods {
     this.loopMs = (this.loopMs || 0) * 0.98 + work * 0.02;   // what a frame's work costs, smoothed: game.loopMs in the console
   }
 
-  /** The rules for dt seconds: the player and the workers move and work, the machines run, the company keeps its books. */
-  step(dt) {
+  /** The player's own walk for dt seconds, with the dog behind: where the stick points, or nowhere under a sheet. */
+  stroll(dt) {
     this._views = null;
     const frozen = this.paused || !!this.reveal || this.hqOpen;
     const v = frozen ? { x: 0, z: 0, len: 0 } : this.input.vector;
@@ -73,7 +96,17 @@ export class LoopMethods {
       p.pos.y = onSite ? groundAt(this.company.site, this.sitePart, p.pos.x, p.pos.z, this.parkLawn) : 0;
       this.syncSite();
     }
+  }
 
+  /**
+   * The rules for dt seconds: the player walks and works, the workers move and work, the machines run, the company keeps
+   * its books. A frame has walked the player already and passes `walk` false; a tool that plays the game by calling
+   * step(dt) alone gets the walk with it.
+   */
+  step(dt, walk = true) {
+    this._views = null;
+    if (walk) this.stroll(dt);
+    const p = this.player;
     if (!this.paused) {
       const workerSpeed = TUNING.workerSpeed * this.company.mods.workerSpeed;
       this.interact(p, dt);

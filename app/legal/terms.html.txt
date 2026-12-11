@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terms of use · Yard Empire</title>
+  <meta name="description" content="The rules for playing Yard Empire: what you may expect of the game, and what the game expects of you.">
+  <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">YARD <span>EMPIRE</span></a>
+    <nav><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms of use</a><a href="delete-account.html">Delete your account</a></nav>
+  </header>
+
+  <h1>Terms of use</h1>
+  <p class="updated">Last updated: 11 December 2026</p>
+
+  <p>These are the rules for playing Yard Empire, on the website and in the Android app. By playing the game you agree to them. If you do not agree, please do not play. The short version: the game is free, play it fairly, and we do our best to keep it running and your progress safe, but cannot promise that nothing will ever go wrong.</p>
+
+  <h2>Who we are</h2>
+  <p>Yard Empire is made by <b id="developer-name">Or Azoulay</b>. For anything about these terms, write to <b id="contact-email"><a href="mailto:orazo123@gmail.com">orazo123@gmail.com</a></b>.</p>
+
+  <h2>The game</h2>
+  <p>Yard Empire is free to play. Nothing in it is paid for with money. You may play it for your own enjoyment, on your own devices. What we keep about you while you play, and why, is said in the <a href="privacy.html">privacy policy</a>.</p>
+  <p>The game is still growing. We may change it at any time: add and remove features, change prices, rewards and how fast things are earned, and correct mistakes, including ones that were in a player's favour. We try to make changes that are good for players, and we do not owe anyone the game as it was before a change.</p>
+
+  <h2>Cash, credits and everything else you earn</h2>
+  <p>The cash, the yards, the upgrades, the stars and the credits in the game are part of the game and nothing more. They have no value in money. Credits cannot be bought, and neither they nor anything else in the game can be sold, traded outside the game, given to another player or turned into money. We may change what they do and what things cost.</p>
+
+  <h2>Accounts</h2>
+  <p>You can play without an account. An account lets you continue on another device and join the leaderboard. If you make one:</p>
+  <ul>
+    <li>Give an email address that is yours, and keep your password to yourself. What is done with your account counts as done by you.</li>
+    <li>An account is for one person. Do not sell it, lend it or take over someone else's.</li>
+    <li>Choose a username and a company name that are not offensive, do not pretend to be someone else, and do not use a name or a brand that belongs to another. We may change or remove a name that breaks this.</li>
+  </ul>
+  <p>The game is not directed at children under 13. If you are under the age at which you can agree to terms like these where you live, ask a parent or guardian to read them with you.</p>
+
+  <h2>Fair play</h2>
+  <p>Please play the game as it was made. You agree not to:</p>
+  <ul>
+    <li>change a saved game, the game's files or what the game sends to our server, with tools or by hand, to get cash, credits, progress or a place on the leaderboard that you did not earn by playing;</li>
+    <li>use programs that play the game for you;</li>
+    <li>use a mistake in the game on purpose to get ahead. If you find one, tell us;</li>
+    <li>try to get into another player's account or saved game, or into our servers;</li>
+    <li>disturb the game or its servers, or load them in a way a person playing would not.</li>
+  </ul>
+  <p>Our server checks the saved games it receives. A saved game that could not have been reached by playing is still stored, but it is kept off the leaderboard until we have looked at it. When these rules are broken we may set a saved game back, take away credits that were not earned by playing, remove a company from the leaderboard, and suspend or close an account. If you think we got it wrong, write to us and we will look again.</p>
+
+  <h2>The leaderboard</h2>
+  <p>Your company is shown to other players only if you join the leaderboard. You can leave it at any time. What it shows is listed in the privacy policy.</p>
+
+  <h2>Who owns the game</h2>
+  <p>The game, its name, pictures, models, sounds, texts and code belong to us, or are used with the permission of those who made them. You may play the game; you may not copy it, publish it elsewhere, sell it or make another game out of it. Pictures and videos of your own play are yours to share.</p>
+
+  <h2>What we cannot promise</h2>
+  <p>The game is offered as it is. We work to keep it running, correct and safe, but we cannot promise that it will always be available, that it has no mistakes, or that a saved game will never be lost. The game or parts of it may stop one day. A saved game played without an account is removed after a time without play, as the privacy policy says.</p>
+  <p>As far as the law allows, we are not responsible for losses that come from using the game or from not being able to use it, such as lost progress. Nothing in these terms takes away rights the law gives you that cannot be given up by agreement.</p>
+
+  <h2>Leaving</h2>
+  <p>You may stop playing at any time. "Reset progress" in the settings removes a game played without an account, and you can <a href="delete-account.html">delete your account</a> whenever you like.</p>
+
+  <h2>The Android app</h2>
+  <p>If you got the app from Google Play, Google's own terms for its store apply to the download as well. These terms are between you and us: Google is not responsible for the game.</p>
+
+  <h2>Changes</h2>
+  <p>If these terms change, the new version is published on this page with a new date. If you keep playing after that, the new terms apply to you.</p>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
