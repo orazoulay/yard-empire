@@ -2,11 +2,12 @@
 //
 // Own files: network first, so a new version shows up as soon as the phone is online, with the
 // cached copy as the fallback when it is not (or when the network hangs for more than 4 seconds).
+// A file with no cached copy waits for the network as long as it takes.
 // Nothing comes from another host: three.js and the font are packed with the game (vendor/, fonts/).
 //
 // VERSION and PRECACHE are written by tools/make_precache.py: run it after adding, removing or changing a file
 // (tests/pwa.test.mjs fails when they are out of date). tools/make_site.py runs it on the folder it publishes.
-const VERSION = 'v1033062415274';
+const VERSION = 'v435072133267';
 const SHELL = 'lumber-shell-' + VERSION;
 
 const PRECACHE = [
@@ -47,6 +48,18 @@ const PRECACHE = [
   'js/data/missions.js',
   'js/data/stories.js',
   'js/data/tuning.js',
+  'js/data/worlds.js',
+  'js/data/worlds/balance.js',
+  'js/data/worlds/kit.js',
+  'js/data/worlds/w10.js',
+  'js/data/worlds/w2.js',
+  'js/data/worlds/w3.js',
+  'js/data/worlds/w4.js',
+  'js/data/worlds/w5.js',
+  'js/data/worlds/w6.js',
+  'js/data/worlds/w7.js',
+  'js/data/worlds/w8.js',
+  'js/data/worlds/w9.js',
   'js/engine/bake.js',
   'js/engine/materials.js',
   'js/engine/pace.js',
@@ -71,6 +84,7 @@ const PRECACHE = [
   'js/game/site.js',
   'js/game/spaceport.js',
   'js/game/store.js',
+  'js/game/worlds.js',
   'js/gfx/bridge.js',
   'js/gfx/cityedge.js',
   'js/gfx/decor.js',
@@ -188,20 +202,29 @@ self.addEventListener('activate', event => {
 
 const timeout = ms => new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
 
-async function networkFirst(event, request) {
+async function networkFirst(event, request, start) {
   const cache = await caches.open(SHELL);
-  try {
-    const res = await Promise.race([fetch(request), timeout(4000)]);
-    // Only whole, plain answers are kept: not a 206 (cache.put rejects it), not a redirect or an error page, and
-    // not anything the server marked private or no-store.
+  // Only whole, plain answers are kept: not a 206 (cache.put rejects it), not a redirect or an error page, and
+  // not anything the server marked private or no-store.
+  const keep = res => {
     if (res.status === 200 && res.type === 'basic' && !/no-store|private/i.test(res.headers.get('cache-control') || '')) {
       event.waitUntil(cache.put(request, res.clone()).catch(() => {}));
     }
     return res;
+  };
+  const network = fetch(request);
+  try {
+    return keep(await Promise.race([network, timeout(4000)]));
   } catch {
     const hit = await cache.match(request, { ignoreSearch: true });
     if (hit) return hit;
-    if (request.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
+    // Nothing is kept for this address (a legal page never opened before, version.json on a first visit), so the
+    // network's answer is the only one there is: wait for it, however slow. The four seconds are the head start
+    // the network gets over a cached copy, not a limit on a file that has no copy.
+    try { return keep(await network); } catch { /* no connection */ }
+    // The game's page stands in for its own address only. Under any other (legal/..., a mistyped link) its relative
+    // links would lead nowhere and the player would look at a broken page: there the browser says "no connection".
+    if (start && request.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
     return Response.error();
   }
 }
@@ -218,6 +241,6 @@ self.addEventListener('fetch', event => {
     if (/^(?:api|admin|owner)(?:\/|$)/.test(path) || /^\/(?:api|admin|owner)(?:\/|$)/.test(url.pathname)) return;
     // A request that carries credentials of its own is never kept, and a range request is the media element's business.
     if (request.headers.has('authorization') || request.headers.has('range')) return;
-    event.respondWith(networkFirst(event, request));
+    event.respondWith(networkFirst(event, request, path === '' || path === 'index.html'));
   }
 });

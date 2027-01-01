@@ -121,6 +121,7 @@ export class CompanyChoresMethods {
       this.hud.bumpCash(); this.hq.toast(`+$${fmt(result.cash)}, +${result.xp} experience${result.bonus ? ' with the daily bonus' : ''}`);
     } else if (kind === 'sell') this.hq.toast(`Sold from the warehouse: +$${fmt(result)}`);
     else if (kind === 'build') this.hq.toast(`Building started: ${result.name}`);
+    else if (kind === 'world') this.hq.toast(`${result.name} is open`);   // the map of worlds on the Expansion tab
     else if (kind === 'send') this.hq.toast(`Sent to the site: ${fmt(result)} goods`);
     else if (kind === 'mission') this.hq.toast(`Mission started: ${result.name}`);   // the Spaceport tab (js/hq/spaceport.js)
     else if (kind === 'padsend') this.hq.toast(`Sent to the pad: ${fmt(result)} parts`);

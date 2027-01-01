@@ -1180,7 +1180,7 @@ const idOf = recipe => Object.keys(RECIPES).find(k => RECIPES[k] === recipe) || 
  */
 export function buildMachine(g, recipe, traits) {
   const id = idOf(recipe);
-  const key = MACHINES[id] ? id : BY_LOOK[recipe.look] || 'workshop';
+  const key = MACHINES[recipe.model] ? recipe.model : MACHINES[id] ? id : BY_LOOK[recipe.look] || 'workshop';   // `model`: a machine of a later world is built like one of the first (js/data/worlds.js)
   const built = MACHINES[key](g, recipe.colors);
   dress(g, built.fit, recipe, traits);
   // Every model leaves here in its rest pose. Nine of them are put together with fires lit, a stream pouring or an arm

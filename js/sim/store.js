@@ -255,7 +255,8 @@ export const EFFECTS = {
   skip_hours: {
     earning: true, kind: 'skip', modes: ['repeat'], params: { hours: 'number' },
     worth(company, p) {
-      const cash = Math.floor(Math.max(0, num(company.econ.workerRate) - company.costRate()) * 3600 * num(p.hours));
+      // with what the worlds that are not loaded bring in (Economy.farRate, already after their costs)
+      const cash = Math.floor((Math.max(0, num(company.econ.workerRate) - company.costRate()) + num(company.econ.farRate)) * 3600 * num(p.hours));
       return cash >= 1 ? { cash } : { why: 'Your workers earn nothing yet.' };
     },
     apply(company, p) {
@@ -339,6 +340,9 @@ export const EFFECTS = {
   open_gate: {
     earning: true, kind: 'skip', modes: ['repeat'], params: {},
     worth(company) {
+      // Only in the first world: the server lets a company that bought a gate be worth the first world's gates more than
+      // it earned (gate_total in supabase/migrations), and a later world's gates cost far more than that.
+      if (company.home === false) return { why: 'Gates are sold in Homeland only: travel there to use it.' };
       const g = company.nextGate();
       if (!g) return { why: 'Every yard is open.' };
       if (g.locked) return { why: company.econ.lockOf(g.id) }   // kept, not lost: the credits were paid, and the gate opens once the rank is there;

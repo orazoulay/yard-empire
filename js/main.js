@@ -23,6 +23,8 @@ import { PRESTIGE } from './data/company.js';
 import { SITE } from './data/builds.js';
 import { SPACE } from './data/missions.js';
 import { AREAS, ITEMS, RECIPES, BASE_CAPACITY, allUpgrades, doorOf } from './data/areas.js';
+import { enterWorld, currentWorld, ladderBase, worldRules } from './data/worlds.js';
+import { WorldMethods, worldToLoad } from './game/worlds.js';
 import { Settings } from './settings.js';
 import { Sfx } from './audio.js';
 import { Particles } from './particles.js';
@@ -91,7 +93,7 @@ class Game {
     // builds (js/area.js), and the Space Industry's row is joined to it on the south, with the spaceport's pad below it.
     // The world is made of the mainland's yards, as before them, and the island is added to it (js/world.js, islandRect).
     const island = islandRect(AREAS, [SPACE.plot]);
-    const { scene, camera, updateCamera, sun, hemi, setDetail } = createWorld(AREAS.filter(a => !ISLAND_PLACES.includes(a.location)).map(a => ({ ...a.bounds, city: a.location !== 'town' })), [SITE.plot, SITE.park], { seaZ: this.seaZ, south: !coast.length, island });
+    const { scene, camera, updateCamera, sun, hemi, setDetail } = createWorld(AREAS.filter(a => !ISLAND_PLACES.includes(a.location)).map(a => ({ ...a.bounds, city: a.location !== 'town' })), currentWorld() === 1 ? [SITE.plot, SITE.park] : [], { seaZ: this.seaZ, south: !coast.length, island });   // the building site and the park lie in the first world
     this.scene = scene; this.camera = camera; this.updateCamera = updateCamera;
     scene.environment = skyLight(this.renderer);
     this.sun = sun;
@@ -106,12 +108,14 @@ class Game {
 
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(this.saveKey)); } catch { saved = null; }
-    this.econ = new Economy({ items: ITEMS, upgrades: allUpgrades(AREAS), baseCapacity: BASE_CAPACITY, firstArea: AREAS[0].id }, saved);
+    // The yards are those of the world the save says to load (js/game/worlds.js, worldToLoad): it was entered before the game was built.
+    const world = currentWorld();
+    this.econ = new Economy({ items: ITEMS, upgrades: allUpgrades(AREAS), baseCapacity: BASE_CAPACITY, firstArea: AREAS[0].id, world }, saved);
     if (Object.keys(this.econ.unlocked).length) this.econ.tutorialDone = true;
     // The company (finances, contracts, research, routes, ranks) sits beside the economy and is saved inside it.
-    this.company = new Company({ econ: this.econ, areas: AREAS, items: ITEMS, recipes: RECIPES }, saved?.company);
+    this.company = new Company({ econ: this.econ, areas: AREAS, items: ITEMS, recipes: RECIPES, world, stepBase: ladderBase(world), worlds: worldRules() }, saved?.company);
     this.econ.company = this.company;
-    this.company.seedIncome(this.econ.workerRate);
+    this.company.seedIncome(this.econ.workerRate + this.econ.farRate);   // with what the worlds that are not loaded bring in
     this.company.refreshGoals(today());
     this.chores = 0;   // seconds until the next once-a-second company chores
     this.shownEvent = null;   // the event the player was last told about
@@ -245,7 +249,7 @@ class Game {
 }
 
 // The Game is the sum of its parts: each file in js/game/ adds its methods, and `this` is the Game in all of them.
-mix(Game, LoopMethods, CameraMethods, OverviewMethods, GraphicsMethods, MovementMethods, FeedbackMethods, CompanyChoresMethods, SiteMethods, SpaceportMethods, ObjectiveMethods, SavingMethods, LooksMethods, StoreMethods);
+mix(Game, LoopMethods, CameraMethods, OverviewMethods, GraphicsMethods, MovementMethods, FeedbackMethods, CompanyChoresMethods, SiteMethods, SpaceportMethods, ObjectiveMethods, SavingMethods, WorldMethods, LooksMethods, StoreMethods);
 
 // Find out who is playing before the game loads their save. Without a server this resolves at once as a guest.
 // In the app: the game's files have all loaded, which is the first thing a new set fetched from the site has to prove.
@@ -254,6 +258,7 @@ await updater?.start();
 loading.step(1);   // yard interface: the loading bar follows the real steps: files here, then the save, then the yard
 const account = await new Account(CLOUD.url ? supabaseTransport(CLOUD) : undefined).boot();   // Supabase when one is configured, else this page's own server
 loading.step(2);
+enterWorld(worldToLoad(account.saveKey));   // a save made in a later world loads that world's yards (js/data/worlds.js)
 const game = window.game = new Game(account);
 account.onLeave = () => { game.save(); game.noSave = true; };
 account.guest.onKept = () => game.hud.note('Saved', 'Your game is now saved on our server', 'It is tied to this device until you create an account.');

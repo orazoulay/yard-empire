@@ -299,7 +299,7 @@ export function productShape(type) {
   if (shapes.has(type)) return shapes.get(type);
   const spec = ITEMS[type]?.mesh || { shape: 'box', size: [0.5, 0.2, 0.3], color: 0xffffff };
   let p;
-  const model = MODELS[type] || MODELS[BY_SHAPE[spec.shape]];
+  const model = MODELS[type] || MODELS[spec.model] || MODELS[BY_SHAPE[spec.shape]];   // `model`: a good of a later world shaped like one of the first, in its own colour (js/data/worlds/kit.js)
   if (model) {
     p = { geo: model(spec), mat: surface(0xffffff, spec, { vertexColors: true, ...(FLAT.has(type) ? { flatShading: true } : {}) }) };   // the colours are in the shape itself
   } else if (spec.shape === 'log') {

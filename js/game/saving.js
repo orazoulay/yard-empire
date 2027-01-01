@@ -20,7 +20,8 @@ export class SavingMethods {
     this.company.refreshGoals(today());          // a new day refills the allowance for time away
     const terms = this.company.offlineTerms();   // wages and upkeep come off; the limit is what is left of today's allowance
     const away = (now - this.econ.lastSeen) / 1000;
-    const r = offlineEarnings({ rate: this.econ.workerRate, lastSeen: this.econ.lastSeen, now, ...terms });
+    // the worlds that are not loaded were out of sight too: what they bring in (already after their costs) is paid at the same share
+    const r = offlineEarnings({ rate: this.econ.workerRate + (this.econ.farRate || 0), lastSeen: this.econ.lastSeen, now, ...terms });
     // A ship at sea sails on by the same seconds as the pay, at the same share, whether the yards earned or not. These
     // seconds are never also run through the rules: the frame that called this catches up a quarter of a second at most.
     const secs = awaySeconds({ lastSeen: this.econ.lastSeen, now, cap: terms.cap });

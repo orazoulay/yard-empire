@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IMakL3k+yyH0KWQ4RUAc4AlYeCmgJV2nryHjf2/BaOg=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://mrxszsbwtsnhmfufyjmt.supabase.co https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#55c267">
-  <meta name="description" content="Saw logs, sell planks, open 24 yards and run the company behind them.">
+  <meta name="description" content="Saw logs, sell planks, open 500 yards and run the company behind them.">
   <title>Yard Empire</title>
   <!-- install on a phone: manifest for Android and desktop, the apple-* tags for iPhone and iPad -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -21,6 +21,165 @@
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.min.js" } }
   </script>
+  <!-- Every module the game is made of, asked for at once. Without this list a browser learns of them one layer of
+       imports at a time, four round trips deep (docs/performance/README.md). After the import map, which a browser
+       wants before the first module. The lines between the two marks are written by tools/make_precache.py. -->
+  <!-- modules -->
+  <link rel="modulepreload" href="js/update.js">
+  <link rel="modulepreload" href="js/loading.js">
+  <link rel="modulepreload" href="js/ui-logic.js">
+  <link rel="modulepreload" href="js/format.js">
+  <link rel="modulepreload" href="js/sim/offline.js">
+  <link rel="modulepreload" href="js/data/company.js">
+  <link rel="modulepreload" href="js/data/materials.js">
+  <link rel="modulepreload" href="js/stats.js">
+  <link rel="modulepreload" href="js/config.js">
+  <link rel="modulepreload" href="js/errors.js">
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="vendor/three.module.min.js">
+  <link rel="modulepreload" href="js/world.js">
+  <link rel="modulepreload" href="js/textures.js">
+  <link rel="modulepreload" href="js/sim/site.js">
+  <link rel="modulepreload" href="js/data/areas.js">
+  <link rel="modulepreload" href="js/data/balance.js">
+  <link rel="modulepreload" href="js/data/builds.js">
+  <link rel="modulepreload" href="js/sim/plotkit.js">
+  <link rel="modulepreload" href="js/sim/park.js">
+  <link rel="modulepreload" href="js/data/looks.js">
+  <link rel="modulepreload" href="js/gfx/cityedge.js">
+  <link rel="modulepreload" href="js/engine/bake.js">
+  <link rel="modulepreload" href="js/engine/materials.js">
+  <link rel="modulepreload" href="js/gfx/shapes.js">
+  <link rel="modulepreload" href="js/gfx/lamps.js">
+  <link rel="modulepreload" href="js/sim/yard.js">
+  <link rel="modulepreload" href="js/engine/renderer.js">
+  <link rel="modulepreload" href="js/engine/quality.js">
+  <link rel="modulepreload" href="js/engine/pace.js">
+  <link rel="modulepreload" href="js/engine/perf.js">
+  <link rel="modulepreload" href="js/input.js">
+  <link rel="modulepreload" href="js/labels.js">
+  <link rel="modulepreload" href="js/fx.js">
+  <link rel="modulepreload" href="js/guide.js">
+  <link rel="modulepreload" href="js/characters.js">
+  <link rel="modulepreload" href="js/sim/economy.js">
+  <link rel="modulepreload" href="js/sim/jobs.js">
+  <link rel="modulepreload" href="js/items3d.js">
+  <link rel="modulepreload" href="js/models.js">
+  <link rel="modulepreload" href="js/gfx/products.js">
+  <link rel="modulepreload" href="js/data/tuning.js">
+  <link rel="modulepreload" href="js/area.js">
+  <link rel="modulepreload" href="js/fences.js">
+  <link rel="modulepreload" href="js/stations.js">
+  <link rel="modulepreload" href="js/sim/processor.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/scenery.js">
+  <link rel="modulepreload" href="js/sim/dressing.js">
+  <link rel="modulepreload" href="js/gfx/props.js">
+  <link rel="modulepreload" href="js/gfx/machines.js">
+  <link rel="modulepreload" href="js/gfx/kit.js">
+  <link rel="modulepreload" href="js/gfx/sources.js">
+  <link rel="modulepreload" href="js/gfx/shops.js">
+  <link rel="modulepreload" href="js/gfx/harbour.js">
+  <link rel="modulepreload" href="js/gfx/bridge.js">
+  <link rel="modulepreload" href="js/sim/decor.js">
+  <link rel="modulepreload" href="js/gfx/emblem.js">
+  <link rel="modulepreload" href="js/gfx/decor.js">
+  <link rel="modulepreload" href="js/hud.js">
+  <link rel="modulepreload" href="js/settings-logic.js">
+  <link rel="modulepreload" href="js/tutorial.js">
+  <link rel="modulepreload" href="js/sim/company.js">
+  <link rel="modulepreload" href="js/sim/market.js">
+  <link rel="modulepreload" href="js/sim/port.js">
+  <link rel="modulepreload" href="js/data/credits.js">
+  <link rel="modulepreload" href="js/sim/sync.js">
+  <link rel="modulepreload" href="js/sim/store.js">
+  <link rel="modulepreload" href="js/sim/motivation.js">
+  <link rel="modulepreload" href="js/sim/spaceport.js">
+  <link rel="modulepreload" href="js/data/missions.js">
+  <link rel="modulepreload" href="js/hq.js">
+  <link rel="modulepreload" href="js/sim/series.js">
+  <link rel="modulepreload" href="js/sim/hqview.js">
+  <link rel="modulepreload" href="js/hq/kit.js">
+  <link rel="modulepreload" href="js/hq/patch.js">
+  <link rel="modulepreload" href="js/hq/help.js">
+  <link rel="modulepreload" href="js/data/help.js">
+  <link rel="modulepreload" href="js/hq/overview.js">
+  <link rel="modulepreload" href="js/hq/goals.js">
+  <link rel="modulepreload" href="js/hq/people.js">
+  <link rel="modulepreload" href="js/sim/ranking.js">
+  <link rel="modulepreload" href="js/hq/businesses.js">
+  <link rel="modulepreload" href="js/hq/contracts.js">
+  <link rel="modulepreload" href="js/sim/stories.js">
+  <link rel="modulepreload" href="js/data/stories.js">
+  <link rel="modulepreload" href="js/hq/research.js">
+  <link rel="modulepreload" href="js/hq/logistics.js">
+  <link rel="modulepreload" href="js/hq/finance.js">
+  <link rel="modulepreload" href="js/hq/market.js">
+  <link rel="modulepreload" href="js/hq/port.js">
+  <link rel="modulepreload" href="js/hq/build.js">
+  <link rel="modulepreload" href="js/hq/spaceport.js">
+  <link rel="modulepreload" href="js/hq/records.js">
+  <link rel="modulepreload" href="js/hq/advisor.js">
+  <link rel="modulepreload" href="js/sim/advice.js">
+  <link rel="modulepreload" href="js/data/worlds.js">
+  <link rel="modulepreload" href="js/data/worlds/balance.js">
+  <link rel="modulepreload" href="js/data/worlds/w2.js">
+  <link rel="modulepreload" href="js/data/worlds/kit.js">
+  <link rel="modulepreload" href="js/data/worlds/w3.js">
+  <link rel="modulepreload" href="js/data/worlds/w4.js">
+  <link rel="modulepreload" href="js/data/worlds/w5.js">
+  <link rel="modulepreload" href="js/data/worlds/w6.js">
+  <link rel="modulepreload" href="js/data/worlds/w7.js">
+  <link rel="modulepreload" href="js/data/worlds/w8.js">
+  <link rel="modulepreload" href="js/data/worlds/w9.js">
+  <link rel="modulepreload" href="js/data/worlds/w10.js">
+  <link rel="modulepreload" href="js/game/worlds.js">
+  <link rel="modulepreload" href="js/settings.js">
+  <link rel="modulepreload" href="js/audio.js">
+  <link rel="modulepreload" href="js/particles.js">
+  <link rel="modulepreload" href="js/sky.js">
+  <link rel="modulepreload" href="js/trucks.js">
+  <link rel="modulepreload" href="js/ship.js">
+  <link rel="modulepreload" href="js/yardlife.js">
+  <link rel="modulepreload" href="js/customers.js">
+  <link rel="modulepreload" href="js/site.js">
+  <link rel="modulepreload" href="js/park.js">
+  <link rel="modulepreload" href="js/rocket.js">
+  <link rel="modulepreload" href="js/gfx/launchsite.js">
+  <link rel="modulepreload" href="js/sim/rocket.js">
+  <link rel="modulepreload" href="js/builders.js">
+  <link rel="modulepreload" href="js/zoom.js">
+  <link rel="modulepreload" href="js/view.js">
+  <link rel="modulepreload" href="js/pwa.js">
+  <link rel="modulepreload" href="js/pwa-detect.js">
+  <link rel="modulepreload" href="js/notice.js">
+  <link rel="modulepreload" href="js/native.js">
+  <link rel="modulepreload" href="js/cloud.js">
+  <link rel="modulepreload" href="js/account.js">
+  <link rel="modulepreload" href="js/files.js">
+  <link rel="modulepreload" href="js/guest.js">
+  <link rel="modulepreload" href="js/credits.js">
+  <link rel="modulepreload" href="js/credits-ui.js">
+  <link rel="modulepreload" href="js/ranking-ui.js">
+  <link rel="modulepreload" href="js/pets.js">
+  <link rel="modulepreload" href="js/account-ui.js">
+  <link rel="modulepreload" href="js/google.js">
+  <link rel="modulepreload" href="js/yard-ui.js">
+  <link rel="modulepreload" href="js/game/loop.js">
+  <link rel="modulepreload" href="js/game/camera.js">
+  <link rel="modulepreload" href="js/game/graphics.js">
+  <link rel="modulepreload" href="js/game/movement.js">
+  <link rel="modulepreload" href="js/game/feedback.js">
+  <link rel="modulepreload" href="js/game/company-chores.js">
+  <link rel="modulepreload" href="js/sim/helpers.js">
+  <link rel="modulepreload" href="js/game/site.js">
+  <link rel="modulepreload" href="js/game/spaceport.js">
+  <link rel="modulepreload" href="js/game/objective.js">
+  <link rel="modulepreload" href="js/game/saving.js">
+  <link rel="modulepreload" href="js/game/overview.js">
+  <link rel="modulepreload" href="js/game/store.js">
+  <link rel="modulepreload" href="js/game/looks.js">
+  <!-- /modules -->
 </head>
 <body>
   <canvas id="game"></canvas>

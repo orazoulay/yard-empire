@@ -97,9 +97,42 @@ export class HqBuild {
   }
 
   // --- Expansion ----------------------------------------------------------------------------
+  /**
+   * The map of worlds: every world there is, the one the player is in, those to travel to, and the next one with what
+   * it costs or what is still missing (js/sim/company.js, worldStates). Travelling loads the game again in that world.
+   */
+  worldsSection() {
+    const c = this.company, list = c.worldStates();
+    if (list.length < 2) return null;
+    const far = this.game.econ.farRate;
+    const cards = list.map(w => h('article', { class: 'hq-card place' + (w.state === 'here' ? ' here' : '') },
+      h('header', {}, h('h4', { text: `${w.icon} ${w.name}` }),
+        h('span', { class: 'hq-chip ' + (w.state === 'here' ? 'good' : w.state === 'open' ? '' : 'dim'), text: w.state === 'here' ? 'You are here' : w.state === 'open' ? 'Open' : `${w.yards} yards` })),
+      h('div', { class: 'hq-sub', text: w.pitch }),
+      w.state === 'locked' ? h('ul', { class: 'hq-needs' }, h('li', { text: 'Still to do: ' + w.lock })) : null,
+      w.state === 'open' ? h('div', { class: 'hq-actions' }, this.button_(`Travel to ${w.name}`, 'world-go-' + w.id, () => { this.game.sfx.click(); this.game.goToWorld(w.id); }, { cls: 'primary' })) : null,
+      w.state === 'ready' || w.state === 'short' ? h('div', { class: 'hq-actions' },
+        this.button_(`Open ${w.name}: ${money(w.cost)}`, 'world-open-' + w.id, () => this.act('world', () => c.openWorld(w.id) && w), { cls: 'primary', disabled: w.state === 'short', exact: w.cost })) : null));
+    return section('Worlds', note('Every world is a map of its own, with new yards and goods. One cash and one company run through all of them, and the worlds you are not in keep working as you left them.'
+      + (far > 0 ? ` Your other worlds bring in ${money(far)} a second.` : '')), ...cards);
+  }
+  /** The yards of a later world, district by district, in place of the first world's road ahead. */
+  districts() {
+    const econ = this.game.econ, names = [...new Set(AREAS.map(a => a.district))], here = this.game.playerArea.cfg.district;
+    return names.map(name => {
+      const yards = AREAS.filter(a => a.district === name), open = yards.filter(a => econ.areaOpen(a.id)).length;
+      return h('article', { class: 'hq-card place' + (here === name ? ' here' : '') },
+        h('header', {}, h('h4', { text: name }),
+          h('span', { class: 'hq-chip ' + (here === name ? 'good' : open ? '' : 'dim'), text: here === name ? 'You are here' : open ? `${open} of ${yards.length} yards open` : 'Not open yet' })),
+        bar(open / yards.length),
+        h('div', { class: 'hq-yards' }, ...yards.map(a => (econ.areaOpen(a.id)
+          ? h('button', { class: 'hq-chip travel', 'data-key': 'go-' + a.id, 'aria-label': 'Travel to ' + a.name, onclick: () => { if (this.game.travel(a.id)) this.close(); }, text: a.name + ' ›' })
+          : h('span', { class: 'hq-chip dim', text: a.name })))));
+    });
+  }
   expansion() {
     const c = this.company, econ = this.game.econ;
-    const places = LOCATIONS.map(l => {
+    const places = !c.home ? this.districts() : LOCATIONS.map(l => {
       if (l.playable) {
         const yards = AREAS.filter(a => a.location === l.id), open = yards.filter(a => econ.areaOpen(a.id)).length;
         const here = this.game.playerArea.cfg.location === l.id;
@@ -135,7 +168,7 @@ export class HqBuild {
       if (!list.length) return null;   // a measure with no milestone of its own (the launches of all companies)
       return h('div', { class: 'hq-goal-group' }, ...list.map(m => this.milestone(m, value)));
     });
-    return [section('The road ahead', ...places), section('Selling the company', this.legacyCard()), section('Milestones', ...groups)];
+    return [this.worldsSection(), section('The road ahead', ...places), section('Selling the company', this.legacyCard()), section('Milestones', ...groups)];
   }
   /** Legacy stars, and the sale of the company: explained first, two presses to do it. */
   legacyCard() {
@@ -154,7 +187,9 @@ export class HqBuild {
         h('li', { text: 'Starts over: cash, yards and upgrades, truck routes, warehouse, contracts, ships and refits.' }),
         h('li', { text: `Each new company is a bigger build: every star also adds ${Math.round(PRESTIGE.costPerStar * 1000) / 10}% to the cost of its upgrades`
           + (PRESTIGE.minYardsPerSale ? `, and each sale needs ${PRESTIGE.minYardsPerSale} more yards built than the one before.` : '.') })),
-      o.allowed
+      !c.home ? note(`The company is sold where it was founded: travel to ${c.worlds[0]?.name || 'the first world'} to sell it. A sale sells every world.`)
+      : o.worlds > 1 ? h('p', { class: 'hq-note hq-sale-line warn' }, icon('bell'), h('span', { text: `A sale sells everything, your ${o.worlds - 1} later world${o.worlds > 2 ? 's' : ''} too. The stars are counted from the yards of ${c.worlds[0]?.name || 'the first world'}.` })) : null,
+      !c.home ? null : o.allowed
         ? row(`A sale now, with ${o.yards} yards fully built, pays`, `${o.stars} stars (+${pct(o.stars)}% prices, +${Math.round(o.stars * PRESTIGE.costPerStar * 100)}% costs)`)
         : note(`A sale needs ${o.min} fully built yards. You have ${o.yards}.`),
       // a sum of money a line names carries its exact figure, like every other on the screen

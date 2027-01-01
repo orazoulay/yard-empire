@@ -8,7 +8,9 @@ export const SAVE_VERSION = 3;   // 3 added `company` (js/sim/company.js); older
 
 export class Economy {
   /**
-   * @param {{ items: Record<string,{price:number}>, upgrades: Array, baseCapacity: number, firstArea: string }} content
+   * @param {{ items: Record<string,{price:number}>, upgrades: Array, baseCapacity: number, firstArea: string, world?: number }} content
+   *   `world`: the world whose yards these are (js/data/worlds.js), 1 when left out. The save's lists of what is open and
+   *   paid hold the ids of every world; only the loaded world's purchases are in `upgrades`, and the rest pass through untouched.
    * @param {object|null} saved
    */
   constructor(content, saved) {
@@ -22,6 +24,8 @@ export class Economy {
     this.tutorialDone = false;
     this.workerRate = 0;   // measured $/s from worker sales, used for offline earnings
     this.lastSeen = 0;     // ms timestamp of the last save
+    this.world = content.world > 1 ? Math.floor(content.world) : 1;   // the world that is loaded; a save says which one to load next
+    this.rates = {};       // world -> { rate, costs }: what the workers of a world that is not loaded brought in a second, and what they cost, when it was last seen
     this.boost = { price: 1, speed: 1 };   // company research: multiplies every price and every machine speed
     this.company = null;   // set by the Company so that it is saved inside this save
     // A company founded after a sale costs more to build, by the legacy stars in the save (see scaleCosts).
@@ -34,6 +38,13 @@ export class Economy {
       this.paid = { ...(saved.paid || {}) };
       this.areas = Array.isArray(saved.areas) && saved.areas.length ? [...saved.areas] : [content.firstArea];
       this.tutorialDone = !!saved.tutorialDone;
+      for (const [w, r] of Object.entries(saved.rates && typeof saved.rates === 'object' ? saved.rates : {})) {
+        if (Number(w) >= 1 && Number(r?.rate) > 0) this.rates[Math.floor(Number(w))] = { rate: Number(r.rate), costs: Math.max(0, Number(r.costs) || 0) };
+      }
+      // The saved rate is that of the world the save was made in. A game loaded in another one (a tool, a test) starts from that world's own.
+      const was = Number(saved.world) > 1 ? Math.floor(Number(saved.world)) : 1;
+      if (was !== this.world) { if (this.workerRate > 0) this.rates[was] = { rate: this.workerRate, costs: 0 }; this.workerRate = this.rates[this.world]?.rate || 0; }
+      delete this.rates[this.world];
       // Costs can drop when the balance is retuned. A plot already paid past its new price would
       // otherwise have nothing left to pay and could never complete, so it counts as bought.
       for (const u of this.upgrades) {
@@ -48,8 +59,32 @@ export class Economy {
     return {
       v: SAVE_VERSION, cash: Math.floor(Math.max(0, this.cash - (this.company?.owed || 0))), unlocked: this.unlocked, paid: this.paid, areas: this.areas,
       tutorialDone: this.tutorialDone, workerRate: Math.round(this.workerRate * 100) / 100, lastSeen: this.lastSeen,
+      // only once there is a second world: a save of the first world alone stays as it always was
+      ...(this.world > 1 ? { world: this.world } : {}), ...(Object.keys(this.rates).length ? { rates: this.rates } : {}),
       ...(this.company ? { company: this.company.toJSON() } : {}),
     };
+  }
+
+  /**
+   * What the worlds that are not loaded bring in a second, after their wages and upkeep: they work on as they did when
+   * they were last seen, and nothing there is played. (Out of sight altogether, with the game closed, this is paid at
+   * the share everything is: js/sim/offline.js.)
+   */
+  get farRate() { return Object.values(this.rates).reduce((sum, r) => sum + Math.max(0, r.rate - r.costs), 0); }
+  /**
+   * Leave for world `n`: this world's rate is kept for the time away from it, and the save now says to load `n`. The
+   * game saves and loads the page again (js/game/worlds.js); nothing else changes here.
+   * @param costs  what this world's wages and upkeep come to a second (Company.costRate)
+   */
+  travel(n, costs = 0) {
+    n = Math.floor(n);
+    if (!(n >= 1) || n === this.world) return false;
+    if (this.workerRate > 0) this.rates[this.world] = { rate: Math.round(this.workerRate * 100) / 100, costs: Math.round(Math.max(0, costs) * 100) / 100 };
+    else delete this.rates[this.world];
+    this.workerRate = this.rates[n]?.rate || 0;
+    delete this.rates[n];
+    this.world = n;
+    return true;
   }
 
   has(id) { return !!this.unlocked[id]; }
@@ -128,7 +163,8 @@ export class Economy {
     if (paid <= 0) return { paid: 0, completed: false };
     this.cash -= paid;
     this.paid[id] = (this.paid[id] || 0) + paid;
-    const completed = this.remaining(id) <= 0.0001;
+    // what is left of a sum of a later world can be a rounding of its last digits: less than a part in ten trillion is paid
+    const completed = this.remaining(id) <= Math.max(0.0001, this.get(id).cost * 1e-13);
     if (completed) {
       const u = this.get(id);
       this.unlocked[id] = true; this.paid[id] = u.cost;

@@ -96,18 +96,47 @@ function readSite(raw) {
   return site;
 }
 
+/**
+ * What of a company belongs to one world and not to the company as a whole: its truck routes, its warehouse, its
+ * contracts, and the things that stand in it (the market, the port, the building site, the spaceport, the park's
+ * meter). A save keeps the first world's at the top, where they always were, and those of a later world under
+ * `worlds[n]`. The rest (rank, research, managers, stars, goals, records, the credits store) is the company's, wherever it is.
+ */
+const WORLD_KEYS = ['routes', 'stock', 'offers', 'active', 'rushIn', 'refreshIn', 'market', 'port', 'site', 'space', 'motivation'];
+/**
+ * A saved company as the loaded world reads it: `s` has that world's blocks at the top. `home`: the first world's
+ * blocks as they were saved, while a later world is loaded; `far`: the blocks of the other later worlds. Both are
+ * written back untouched (toJSON), so nothing of a world changes while another is played.
+ */
+function worldSave(saved, world) {
+  const raw = saved?.worlds && typeof saved.worlds === 'object' && !Array.isArray(saved.worlds) ? saved.worlds : {};
+  const far = {};
+  for (const [w, block] of Object.entries(raw)) if (Number(w) > 1 && Number(w) !== world && block && typeof block === 'object') far[w] = block;
+  if (!saved || world === 1) return { s: saved, home: null, far };
+  const home = {}, s = { ...saved };
+  for (const k of WORLD_KEYS) { if (k in saved) home[k] = saved[k]; delete s[k]; }
+  delete s.worlds;
+  const own = raw[world];
+  if (own && typeof own === 'object') for (const k of WORLD_KEYS) if (k in own) s[k] = own[k];
+  return { s, home, far };
+}
+
 export class Company {
   /**
-   * @param world { econ, areas, items, recipes }  the Economy and the game data
+   * @param world { econ, areas, items, recipes, world, stepBase, worlds }  the Economy and the game data. `world`: which
+   *   world the yards are (1 when left out), `stepBase`: how many steps of the income ladder lie before its first yard,
+   *   `worlds`: every world there is, for the map of worlds (js/data/worlds.js, worldRules)
    * @param saved the `company` part of a save, or null for a new game or a save from before the company
    */
-  constructor({ econ, areas, items, recipes }, saved = null) {
+  constructor({ econ, areas, items, recipes, world = 1, stepBase = 0, worlds = [] }, saved = null) {
     this.econ = econ; this.areas = areas; this.items = items; this.recipes = recipes;
+    this.world = world; this.home = world === 1; this.worlds = worlds;
     this.index = new Map(areas.map((a, i) => [a.id, i]));
     // The income ladder: every yard is one step (x2.2), except a yard marked `ladder: false` (the Port: no machine and
     // no workers), which stands on the step of the yard before it and adds nothing to what the company is built for.
+    // The ladder runs on through the worlds: the first yard of a later world stands one step above the last of the world before.
     let step = -1;
-    this.step = new Map(areas.map(a => [a.id, a.ladder === false ? Math.max(step, 0) : ++step]));
+    this.step = new Map(areas.map(a => [a.id, stepBase + (a.ladder === false ? Math.max(step, 0) : ++step)]));
 
     // Which recipe a yard runs, and which yard makes each item: both read from the yard data.
     this.yardRecipe = {}; this.maker = {};
@@ -144,7 +173,8 @@ export class Company {
       }
     }
 
-    const s = saved && typeof saved === 'object' ? saved : null;
+    const split = worldSave(saved && typeof saved === 'object' ? saved : null, world), s = split.s;
+    this.homeBlocks = split.home; this.farBlocks = split.far;
     this.founded = !!s?.founded;
     this.xp = num(s?.xp);
     this.done = { ...(s?.done || {}) };            // milestone id -> true
@@ -259,7 +289,15 @@ export class Company {
     for (const c of this.active) if (this.ready(c)) this.readyIds.add(c.id);
   }
 
+  /** The company as a save has it. What belongs to a world goes where that world's blocks are kept (WORLD_KEYS). */
   toJSON() {
+    const j = this.blockJSON(), far = this.farBlocks;
+    if (this.home) return Object.keys(far).length ? { ...j, worlds: far } : j;
+    const own = {};
+    for (const k of WORLD_KEYS) if (k in j) { own[k] = j[k]; delete j[k]; }
+    return { ...j, ...this.homeBlocks, worlds: { ...far, [this.world]: own } };
+  }
+  blockJSON() {
     const pace = this.padPace();   // the pad's pace, for time away after a load (js/sim/spaceport.js)
     return {
       v: 1, founded: this.founded, xp: Math.round(this.xp), done: this.done, research: this.research, routes: this.routes,
@@ -463,6 +501,7 @@ export class Company {
     if (!u) return null;
     if (u.contracts && this.stats.contracts < u.contracts) return t.hint;
     if (u.rank && this.rank < u.rank) return t.hint;
+    if (u.location && !this.home) return 'This is in ' + (this.worlds[0]?.name || 'the first world') + ': travel there to use it.';
     if (u.location && !this.areas.some(a => a.location === u.location && this.econ.areaOpen(a.id))) return t.hint;
     if (u.yards && this.econ.areas.length < u.yards) return t.hint;
     return null;
@@ -548,6 +587,10 @@ export class Company {
       this.minute.t -= 60; this.minute.sum = 0;
     }
     if (this.founded && this.costPerSec > 0) this.owe(this.costPerSec * dt, dt);
+    // The worlds that are not loaded work on as they did when they were last seen: what they bring in, after their
+    // costs, comes in as cash and shows in the income. It is no sale of this minute, and fills no piggy bank.
+    const far = this.econ.farRate || 0;
+    if (far > 0) { const sum = far * dt; this.earn(sum); this.flow.income.add(sum); this.priceMeter.add(sum); }
     if (this.market.open && this.marketOpen()) this.market.tick(dt);   // the market's clock is play time: it stands still while the player is away
     if (this.port.open) this.shipsHome(this.port.tick(dt));   // a voyage is play time, like the market's clock
     if (this.motivationOn) this.wearBy(dt);                    // dt is seconds of work: the loop hands a hidden page 0.5% of its time
@@ -1186,6 +1229,7 @@ export class Company {
     else {
       const missing = (r.needs || []).find(id => !this.level(id));
       if (missing) lock = 'Needs ' + RESEARCH.find(x => x.id === missing).name;
+      else if (r.location && !this.home) lock = `Only in ${this.worlds[0]?.name || 'the first world'}`;
       else if (r.location && !this.areas.some(a => a.location === r.location && this.econ.areaOpen(a.id))) lock = `Open ${LOCATIONS.find(l => l.id === r.location).name} first`;
     }
     return { level, max, done: level >= max, cost, lock, affordable: this.econ.cash >= cost };
@@ -1352,7 +1396,7 @@ export class Company {
    * what is really built and not a yard that has only just been opened.
    */
   companyRef() {
-    let sum = 0;
+    let sum = this.econ.farRate || 0;   // the worlds that are not loaded, by what they bring in
     this.areas.forEach(a => {
       if (a.ladder === false || !this.econ.areaOpen(a.id)) return;
       const built = a.upgrades.filter(u => this.econ.has(u.id)).length / Math.max(1, a.upgrades.length);
@@ -1813,7 +1857,8 @@ export class Company {
   /** What a sale would pay right now. A Star bonus of the credits store that waits is in `stars`: it is used by the sale it raises, and by no other. */
   sellOffer() {
     const yards = this.builtYards(), min = this.minYards(), plain = PRESTIGE.stars(yards);
-    return { yards, stars: Math.max(plain, Math.floor(plain * flagValue(this, 'starBonus'))), allowed: this.founded && yards >= min, min };
+    // A company is sold where it was founded, and with everything it has: its later worlds go with it.
+    return { yards, stars: Math.max(plain, Math.floor(plain * flagValue(this, 'starBonus'))), allowed: this.home && this.founded && yards >= min, min, ...(this.worldsOpen() > 1 ? { worlds: this.worldsOpen() } : {}) };
   }
   /**
    * The sale's offer with what the credits store changes about it, for the sale's card and the store's page: `plain` is
@@ -1853,6 +1898,7 @@ export class Company {
     if (terms.stars > terms.plain) useFlag(this, 'starBonus');   // the Star bonus is used by the sale it raised
     const e = this.econ, kept = terms.keeps ? this.areas[0].upgrades.filter(u => e.has(u.id)).map(u => [u.id, e.paid[u.id]]) : [];
     e.cash = 0; e.unlocked = {}; e.paid = {}; e.areas = [this.areas[0].id]; e.workerRate = 0;
+    e.rates = {}; this.farBlocks = {};   // the later worlds are sold with the company: their yards, and what was kept of them
     for (const [id, paid] of kept) { e.unlocked[id] = true; if (paid > 0) e.paid[id] = paid; }
     this.routes = {}; this.stock = {}; this.offers = []; this.active = []; this.readyIds.clear(); this.acc = {};
     this.port.reset();       // the ships, their holds and a voyage at sea go with the company: nothing is paid later
@@ -1869,9 +1915,49 @@ export class Company {
     return offer;
   }
 
+  // --- the worlds (js/data/worlds.js) ---------------------------------------------------------------------
+  /** True when world `n` is open: the first always is, a later one once it was paid for. */
+  worldOpen(n) { const w = this.worlds.find(x => x.id === n); return n === 1 || (!!w && this.econ.areaOpen(w.first)); }
+  /** How many worlds are open. */
+  worldsOpen() { return this.worlds.reduce((n, w) => n + (this.worldOpen(w.id) ? 1 : 0), 0) || 1; }
+  /** What opening a world costs this company: like every purchase, more with every legacy star. */
+  worldPrice(w) { const n = w.cost * this.costScale(), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1)); return Math.round(n / p) * p; }
+  /**
+   * The map of worlds, for the Expansion tab: every world with how it stands. `state`: 'here' (the one that is
+   * loaded), 'open' (travel there), 'ready' (it can be opened), 'short' (everything is built, the cash is missing) or
+   * 'locked' (`lock` says what is missing: the world before it, or its last yard fully built).
+   */
+  worldStates() {
+    return this.worlds.map((w, i) => {
+      const open = this.worldOpen(w.id), before = this.worlds[i - 1], cost = open ? 0 : this.worldPrice(w);
+      let state = w.id === this.world ? 'here' : open ? 'open' : 'ready', lock = null;
+      if (state === 'ready') {
+        if (!this.founded) lock = 'Found the company first';
+        else if (before && !this.worldOpen(before.id)) lock = `Open ${before.name} first`;
+        else if (!w.needs.every(id => this.econ.has(id))) lock = `Build everything in ${w.needsName}, the last yard of ${before.name}`;
+        if (lock) state = 'locked'; else if (this.econ.cash - this.owed < cost) state = 'short';
+      }
+      return { id: w.id, name: w.name, icon: w.icon, pitch: w.pitch, yards: w.yards, state, lock, cost };
+    });
+  }
+  /**
+   * Open world `n`: paid in one go, like a gate that leads across the sea. Its first yard is open from then on, and the
+   * purchase is kept in the save as 'world:<n>'. @returns true when it was opened
+   */
+  openWorld(n) {
+    const w = this.worlds.find(x => x.id === n), row = this.worldStates().find(x => x.id === n);
+    if (!w || row.state !== 'ready' || !this.econ.spend(row.cost)) return false;
+    const id = 'world:' + n;
+    this.econ.unlocked[id] = true; this.econ.paid[id] = row.cost;
+    if (!this.econ.areaOpen(w.first)) this.econ.areas.push(w.first);
+    this.notice('New world', `${w.name} is open`, `${w.yards} new yards wait across the sea. Travel there from the Expansion tab; your other worlds work on while you are away.`, 'expansion');
+    this.sync();
+    return true;
+  }
+
   // --- the building site (js/data/builds.js) ----------------------------------------------------------------
   /** The site works while every yard is open: it opens with the last gate, and waits after a sale of the company. */
-  get siteOpen() { return this.founded && this.econ.areas.length >= SITE.yards; }
+  get siteOpen() { return this.home && this.founded && this.econ.areas.length >= SITE.yards; }   // the site lies in the first world
   /** A build can ask for this good: it reaches the shops of a finished company. */
   siteGood(item) { return this.siteGoods.has(item); }
   /** The running build's data, or null. */

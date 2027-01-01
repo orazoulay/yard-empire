@@ -43,7 +43,7 @@ const SIGHT = { slope: 17 / 11.5, inside: 0.4, top: 8 };
 export const sightTop = z => Math.min(SIGHT.top, SIGHT.slope * (z - FENCE_Z + SIGHT.inside));
 
 // ------------------------------------------------------------------------------------------ drawing
-let STILL = null, SMALL = null, LIT = null;   // where the parts of the thing being drawn go
+let STILL = null, LIT = null;   // where the parts of the thing being drawn go
 const things = [];                           // [name, minX, maxX, minZ, maxZ, top]: what the lawn holds, for the check
 /** A part that throws no shadow: paint, a lamp's glass, small things. */
 const quiet = m => { m.castShadow = false; return m; };

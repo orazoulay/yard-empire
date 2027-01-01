@@ -111,10 +111,14 @@ export const RECIPES = {
   payloadbay: { input: 'worldbox',   inCount: 1, input2: 'rocketstage',  inCount2: 1, output: 'payload',      outCount: 1, time: 3.0, name: 'Payload bay', look: 'house',   colors: { body: 0x1d2a44, accent: 0xd4a72c } },
 };
 
-export const BASE_CAPACITY = 6;
+/**
+ * How many goods a player carries before any backpack is bought. In the first world that is six. A later world starts
+ * with what the worlds before it gave (js/data/worlds.js, enterWorld), so this is a live binding and not a constant.
+ */
+export let BASE_CAPACITY = 6;
 
 // ---- grid: areas snake through 4 columns, row after row, so each new yard touches the previous one ----
-const COLS = [[-12, 12], [12, 38], [38, 64], [64, 90]];
+export const COLS = [[-12, 12], [12, 38], [38, 64], [64, 90]];
 const ROWS = [[-15, 13], [13, 41], [41, 69], [69, 97], [97, 125], [125, 153], [197, 225], [225, 253]];   // the fourth row is Industrial City, the fifth Commercial Metropolis, the sixth the coast of the International Region, the seventh, across a strait of 44 m, stage 5 (the ships' four lanes lie in it, js/ship.js), the eighth, the Space Industry, joined to the island south of it
 const rect = (col, row) => ({ minX: COLS[col][0], maxX: COLS[col][1], minZ: ROWS[row][0], maxZ: ROWS[row][1] });
 const round2 = n => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 1)); return Math.round(n / p) * p; };
@@ -126,8 +130,8 @@ const round2 = n => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n
  * away: a worker sent across the map comes back to a machine the trucks have filled, and stands there
  * with full hands while the finished goods pile up behind them (the simulator found yards stuck that way).
  */
-function makeArea({ id, name, col, row, ground, source, recipe, cost, perk, gate, shopName, location = 'town', fetch = true }) {
-  const bounds = rect(col, row);
+export function makeArea({ id, name, col, row, ground, source, recipe, cost, perk, gate, shopName, location = 'town', fetch = true, at = null, starter = false, extra = null }) {
+  const bounds = at || rect(col, row);
   const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
   const R = RECIPES[recipe], product = R.output;
   const stations = [];
@@ -145,13 +149,22 @@ function makeArea({ id, name, col, row, ground, source, recipe, cost, perk, gate
     { id: id + ':worker2', label: 'Second worker',        cost: round2(cost * 3.8), icon: '👷', desc: 'Another helper',                   plot: [cx - 7, cz + 10], effect: { type: 'worker' } },
     { id: id + ':perk',    ...perkEffect,                 cost: round2(cost * 5),                                                          plot: [cx + 5.5, cz + 10] },
   ];
+  // The first yard of a later world (js/data/worlds.js) is a starter, as the Sawmill Yard is of the first: its machine
+  // stands from the beginning, because whoever arrives has nothing there yet and works with their hands. In place of the
+  // machine's plot it sells a bigger backpack (`starter.capacity`), on the spot where the Sawmill Yard sells its own.
+  if (starter) {
+    stations.splice(stations.length - 1, 0, proc(1));
+    upgrades.shift();
+    upgrades.splice(2, 0, { id: id + ':pack', label: 'Bigger backpack', cost: round2(cost * 2.6), icon: '🎒', desc: `Carry ${starter.capacity} items at once`, plot: [cx + 7, cz + 6], effect: { type: 'capacity', value: starter.capacity } });
+  }
   return {
     id, name, bounds, ground, location,
     stations,
     workerJob: { items: fetch ? [product, ...materialsOf(R).map(([m]) => m)] : [product] },
     workerSpawn: [cx - 1, cz + 3],
     upgrades,
-    gate: gate ? { cost: round2(cost * 8), rank: gate.rank, bridge: gate.bridge, next: gate.next, side: gate.side, at: gate.side === 's' || gate.side === 'n' ? cx + 9.5 : cz + 5, label: 'Expand: ' + gate.name, icon: '🏗️', desc: gate.desc || 'Open the ' + gate.name.toLowerCase() } : null,
+    gate: gate ? { cost: round2(cost * 8), rank: gate.rank, bridge: gate.bridge, next: gate.next, side: gate.side, at: gate.side === 's' || gate.side === 'n' ? cx + 9.5 : cz + 5, label: gate.label || 'Expand: ' + gate.name, icon: gate.icon || '🏗️', desc: gate.desc || 'Open the ' + gate.name.toLowerCase(), ...(gate.travel ? { travel: gate.travel, name: gate.name } : {}) } : null,
+    ...(extra || {}),
   };
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -162,7 +175,11 @@ function describe(R) {
   return `Turns ${R.inCount > 1 ? R.inCount + ' ' : ''}${i} into ${R.outCount > 1 ? R.outCount + ' ' : ''}${o}`;
 }
 
-export const AREAS = [
+/**
+ * The yards of the first world, in their order. `AREAS` below is the yards of the world that is loaded: these, until
+ * a later world is entered (useContent), and everything that reads AREAS then reads that world's yards.
+ */
+export const HOME_AREAS = [
   {
     id: 'sawmill', name: 'Sawmill Yard', ground: 0xc9d16a,
     bounds: rect(0, 0),
@@ -259,6 +276,13 @@ export const AREAS = [
   makeArea({ id: 'stagehall', name: 'Stage Assembly', col: 1, row: 7, ground: 0xd2d6dc, recipe: 'stageline', cost: 6500000000000, gate: { next: 'payloadhall', side: 'w', name: 'Payload hall' }, shopName: 'Rocket stages', location: 'space', fetch: false }),
   makeArea({ id: 'payloadhall', name: 'Payload Hall', col: 0, row: 7, ground: 0xbcc6d4, recipe: 'payloadbay', cost: 14000000000000, gate: null, shopName: 'Payloads', location: 'space', fetch: false }),
 ];
+
+export let AREAS = HOME_AREAS;
+/**
+ * Load another world's content (js/data/worlds.js, enterWorld): its yards become AREAS, and the player starts it
+ * carrying `capacity` goods. Its goods and recipes are added to ITEMS and RECIPES by the world itself.
+ */
+export function useContent({ areas, capacity }) { AREAS = areas; BASE_CAPACITY = capacity; }
 
 for (const a of AREAS) a.location ||= 'town';
 // The island's shore lies four metres past the fences of its yards (ISLAND_MARGIN, js/world.js). The view from above

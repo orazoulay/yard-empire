@@ -58,7 +58,7 @@ export function readSpace(raw) {
 
 export const SpaceMethods = {
   /** The spaceport works once the last yard of the Space Industry is open. */
-  get spaceOpen() { return this.founded && this.econ.areaOpen(SPACE.opensWith); },
+  get spaceOpen() { return this.home !== false && this.founded && this.econ.areaOpen(SPACE.opensWith); },   // the spaceport lies in the first world
   mission() { return MISSIONS.find(m => m.id === this.space.at) || null; },
   missionStage() { const m = this.mission(); return m ? m.stages[this.space.stage] : null; },
   /** Every mission and where it stands: done, running, ready to be started, or later. */

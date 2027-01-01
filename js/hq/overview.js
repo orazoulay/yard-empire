@@ -35,7 +35,7 @@ export class HqOverview {
         h('div', { class: 'fin-kpis' },
           kpi('Company value', s.valuation, '', null, 'gold'),
           kpi('Profit', aMinute(s.profit), '/min', null, s.profit < 0 ? 'down' : 'up'),
-          kpi('Yards', String(this.game.econ.areas.length), `of ${AREAS.length}`),
+          kpi('Yards', String(AREAS.filter(a => this.game.econ.areaOpen(a.id)).length), `of ${AREAS.length}`),   // of the world that is loaded
           kpi('Employees', String(staff.workers))),
         this.rankLine(),   // where the company stands among the other players (js/hq/people.js)
         this.button_('Income and costs on Finance', 'go-finance', () => this.go('finance'), { cls: 'quiet small' })),

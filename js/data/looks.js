@@ -206,11 +206,14 @@ const DRESS = {
  */
 export function lookOf(area) {
   const location = BY_LOCATION[area?.location] ? area.location : 'town';
-  const pick = BY_YARD[area?.id] || BY_LOCATION[location];
+  // A yard of a later world is dressed like a yard of the first (`like`), with a shop body and a belt of its own (js/data/worlds.js).
+  const kit = BY_YARD[area?.id] ? area.id : area?.like;
+  const pick = BY_YARD[kit] || BY_LOCATION[location];
   return {
     ground: pick.ground, scale: GROUNDS[pick.ground].scale, fence: pick.fence,
-    outfit: OUTFITS[pick.outfit], outfitName: pick.outfit, shop: SHOP[pick.shop], shopName: pick.shop, shopBody: pick.stand, belt: BELT[location],
-    dress: DRESS[area?.id] || DRESS_BY_LOCATION[location],
+    outfit: OUTFITS[pick.outfit], outfitName: pick.outfit, shop: SHOP[pick.shop], shopName: pick.shop, shopBody: SHOP_BODY.includes(area?.stand) ? area.stand : pick.stand,
+    belt: BELT[area?.belt] || BELT[location],
+    dress: DRESS[kit] || DRESS_BY_LOCATION[location],
   };
 }
 

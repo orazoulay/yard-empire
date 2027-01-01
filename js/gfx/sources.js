@@ -47,7 +47,7 @@ function faceOf(g, hill, x, y) {
  * @param item  what is mined (decides the rock and what the cart carries)
  */
 export function buildMine(g, item) {
-  const m = MINES[item] || MINES.stone, load = ITEMS[item]?.mesh?.color ?? m.rock;
+  const m = MINES[item] || MINES[ITEMS[item]?.mine] || MINES.stone, load = ITEMS[item]?.mesh?.color ?? m.rock;
   /** A boulder: a faceted rock turned and then stretched to (sx, sy, sz), its middle at (x, y, z). */
   const rock = (x, y, z, sx, sy, sz, turn = 0, tilt = 0, color = m.rock, o) => {
     const h = pivot(g, x, y, z); h.scale.set(sx, sy, sz);

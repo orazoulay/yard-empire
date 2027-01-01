@@ -82,7 +82,7 @@ export function parkShown(site, part = 0) {
  * and while it is built the works: pegs at the corners, a pallet of bricks and a heap of sand.
  */
 export function parkPlot({ works = true } = {}) {
-  const p = SITE.park, { K, gate } = PARK, cx = (p.minX + p.maxX) / 2, cz = (p.minZ + p.maxZ) / 2, w = p.maxX - p.minX, d = p.maxZ - p.minZ, parts = [];
+  const p = SITE.park, { K, gate } = PARK, w = p.maxX - p.minX, d = p.maxZ - p.minZ, parts = [];
   // levelled earth in beds of two tones, not one bare sheet
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) parts.push(flat((w - K) / 4, (d - K) / 4, PC.earth[(i + k) % 2], p.minX + K / 2 + (w - K) / 4 * (i + 0.5), 0.03, p.minZ + K / 2 + (d - K) / 4 * (k + 0.5)));
   const kerb = (x0, x1, z0, z1) => parts.push(block(x1 - x0, 0.14, z1 - z0, PC.kerb, (x0 + x1) / 2, 0.07, (z0 + z1) / 2));
@@ -199,7 +199,7 @@ function parkCrowd(has, activity, share) {
  * @returns parts   see the top of this section; `name` marks the few the footprints and the tests look for
  */
 export function parkParts(shown, { lit = false, crowd = 0, activity = 'festival' } = {}) {
-  const p = SITE.park, I = PARK.in, { K, gate } = PARK, parts = [], add = (...a) => parts.push(...a), has = name => shown.includes(name);
+  const p = SITE.park, I = PARK.in, { gate } = PARK, parts = [], add = (...a) => parts.push(...a), has = name => shown.includes(name);
   const cz = (p.minZ + p.maxZ) / 2, mid = (gate[0] + gate[1]) / 2;
 
   if (has('lawn')) {   // mown in stripes, with the paths and the plaza laid on it
