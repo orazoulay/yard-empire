@@ -30,11 +30,18 @@ export class LoopMethods {
   measure(gapMs, workMs) {
     this.stats.add(gapMs, workMs);
     if (this.settings.graphics !== 'auto') return;
-    if (document.hidden || this.paused) { this.autoQuality.rest(); return; }   // a pause, or a sheet over a still yard, is no measure
-    // less the part of the gap that is the pace (the Battery saver, a rest), so drawing less often on purpose is not read as a slow device
-    if (this.autoQuality.frame(gapMs - this.pace.slack, workMs)) this.applyGraphics();
+    if (document.hidden || this.paused || this.unseen) { this.autoQuality.rest(); return; }   // a pause, a sheet over a still yard, or a yard that is not drawn, is no measure
+    // what a picture costs this device, not the time between two pictures: drawing less often on purpose (a phone's 60, the Battery saver, a rest) is not read as a slow device
+    if (this.autoQuality.frame(gapMs, workMs, this.pace.cost)) this.applyGraphics();
   }
   get paused() { return this.settingsOpen || this.offlineOpen || this.account.open; }
+  /**
+   * True while nothing of the yard can be seen: the Headquarters fills the whole screen (on a phone it does:
+   * `hqCovers`, js/game/feedback.js), or the standby screen is shown (js/standby.js). The rules run on as they do, and
+   * so does everything the page shows; only the picture of the yard is not drawn, which is most of a frame's work and
+   * all of the graphics chip's. The canvas keeps the last picture, and the next one is drawn the moment the yard shows again.
+   */
+  get unseen() { return !!this.hqCovers || !!this.standby?.on; }
 
   interact(ch, dt) {
     for (const a of this.areas) {
@@ -181,7 +188,9 @@ export class LoopMethods {
     // the shadow map is drawn again every frame on the richer levels, every other frame on the cheaper ones
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = false; sm.needsUpdate ||= (this.shadowFrame = (this.shadowFrame || 0) + 1) % (this.quality.shadowEvery || 1) === 0;
-    if (!this.renderer.lost) this.renderer.render(this.scene, this.camera);   // while a phone has taken the graphics away, the rules still run
+    // a minute untouched: fewer pixels until the next touch (js/game/graphics.js); the frames around the change are no measure of the device
+    if (!!this.deepRest !== (this.pace.stage === 2)) { this.deepRest = !this.deepRest; this.applyGraphics(); this.autoQuality.rest(); }
+    if (!this.renderer.lost && !this.unseen) this.renderer.render(this.scene, this.camera);   // while a phone has taken the graphics away, the rules still run
     this.hud.tick(dt);
     this.hq.tick(dt);
     this.ranking.sync();

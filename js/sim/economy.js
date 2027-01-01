@@ -89,14 +89,40 @@ export class Economy {
 
   has(id) { return !!this.unlocked[id]; }
   areaOpen(id) { return this.areas.includes(id); }
-  get(id) { return this.upgrades.find(u => u.id === id); }
+  get(id) { return this.index.byId.get(id); }
+
+  /**
+   * The purchase list sorted once by what a purchase does: by the kind of its effect, and a price's by its good and a
+   * speed's by its recipe. A price, a speed and the backpack's size are asked many times in every step of the rules
+   * (every worker, machine and truck asks), and each question used to read the whole list, 363 purchases in a world of
+   * 52 yards: more than half of a step's time there. What a purchase does never changes once the list is made, so the
+   * sorting is made once; whether it is bought is still read from `unlocked` at every question, which tests, tools and
+   * the company write to directly. A list that is swapped or changes its length is sorted again.
+   */
+  get index() {
+    const list = this.upgrades;
+    if (this._index?.list === list && this._index.n === list.length) return this._index;
+    const byId = new Map(), byType = new Map(), price = new Map(), speed = new Map(), none = [];
+    const add = (map, key, u) => { const l = map.get(key); if (l) l.push(u); else map.set(key, [u]); };
+    for (const u of list) {
+      if (!byId.has(u.id)) byId.set(u.id, u);
+      add(byType, u.effect.type, u);
+      if (u.effect.type === 'price') add(price, u.effect.item, u);
+      if (u.effect.type === 'speed') add(speed, u.effect.recipe, u);
+    }
+    Object.defineProperty(this, '_index', { value: { list, n: list.length, byId, byType, price, speed, none }, writable: true, configurable: true, enumerable: false });
+    return this._index;
+  }
 
   unlockedEffects(type) {
-    return this.upgrades.filter(u => this.unlocked[u.id] && u.effect.type === type).map(u => u.effect);
+    const out = [];
+    for (const u of this.index.byType.get(type) || this.index.none) if (this.unlocked[u.id]) out.push(u.effect);
+    return out;
   }
 
   get capacity() {
-    const own = this.unlockedEffects('capacity').reduce((m, e) => Math.max(m, e.value), this.baseCapacity);
+    let own = this.baseCapacity;
+    for (const u of this.index.byType.get('capacity') || this.index.none) if (this.unlocked[u.id]) own = Math.max(own, u.effect.value);
     return Math.ceil(own * (this.boost.capacity || 1) - 1e-9);   // the Bigger backpack of the credits store (js/sim/store.js)
   }
   price(item) { return this.priceAt(item, this.boost.price); }
@@ -107,11 +133,14 @@ export class Economy {
    */
   keptPrice(item) { return this.priceAt(item, this.boost.kept ?? this.boost.price); }
   priceAt(item, factor) {
-    const base = this.items[item]?.price || 0;
-    return this.unlockedEffects('price').filter(e => e.item === item).reduce((p, e) => p * e.mult, base) * factor;
+    let p = this.items[item]?.price || 0;
+    for (const u of this.index.price.get(item) || this.index.none) if (this.unlocked[u.id]) p *= u.effect.mult;   // in the list's order, as before: the same number to the last digit
+    return p * factor;
   }
   speed(recipe) {
-    return this.unlockedEffects('speed').filter(e => e.recipe === recipe).reduce((p, e) => p * e.mult, 1) * this.boost.speed;
+    let p = 1;
+    for (const u of this.index.speed.get(recipe) || this.index.none) if (this.unlocked[u.id]) p *= u.effect.mult;
+    return p * this.boost.speed;
   }
 
   /**

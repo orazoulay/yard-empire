@@ -627,6 +627,25 @@ kbd {
 }
 .k-also { flex-basis: 100%; font-size: .75rem; color: var(--muted); }
 
+/* ---------- standby: the dark screen over a game nobody has touched for minutes (js/standby.js) ---------- */
+/* Black, because that is what costs a phone's screen the least; grey writing, because it is looked at in the dark. */
+#standby {
+  position: fixed; inset: 0; z-index: 29; display: grid; place-items: center; background: #000; color: #8d98a4;
+  font-family: var(--font); text-align: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  animation: fade .6s; transition: opacity .3s;
+}
+#standby[hidden] { display: none; }
+#standby.leaving { opacity: 0; }
+.standby-box { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 24px; }
+.standby-logo { font-family: var(--display); font-size: .8125rem; font-weight: 700; letter-spacing: .14em; color: #5d6873; }
+.standby-title { font-size: .9375rem; font-weight: 600; }
+.standby-cash { margin-top: 10px; font-family: var(--display); font-size: clamp(2rem, 11vw, 3rem); font-weight: 700; line-height: 1.1; color: #c9d2da; }
+.standby-rate { font-size: 1rem; font-weight: 700; }
+.standby-rate.up { color: #6fae7f; }     /* a gain in green and a loss in red, as everywhere: dimmed, for the dark */
+.standby-rate.down { color: #c0736f; }
+.standby-rate[hidden] { display: none; }
+.standby-wake { margin-top: 22px; font-size: .8125rem; color: #5d6873; }
+
 /* ---------- loading, and the start screen of a first visit ---------- */
 #loading {
   position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;

@@ -155,6 +155,7 @@
   <link rel="modulepreload" href="js/notice.js">
   <link rel="modulepreload" href="js/native.js">
   <link rel="modulepreload" href="js/cloud.js">
+  <link rel="modulepreload" href="js/standby.js">
   <link rel="modulepreload" href="js/account.js">
   <link rel="modulepreload" href="js/files.js">
   <link rel="modulepreload" href="js/guest.js">
@@ -279,6 +280,8 @@
           </div>
           <button id="btn-saver" class="sheet-btn toggle">Battery saver: Off</button>
           <div class="sheet-note small">Draws 30 pictures a second instead of 60 or more, so the device stays cooler and the battery lasts longer. The game plays at the same speed.</div>
+          <button id="btn-standby" class="sheet-btn toggle">Standby screen: On</button>
+          <div class="sheet-note small">After 3 minutes with no touch the screen goes dark. The yards keep working and pay in full, and the device stays cool. A touch brings the game back.</div>
           <button id="btn-motion" class="sheet-btn toggle">Reduce motion: Off</button>
           <button id="btn-text" class="sheet-btn toggle">Larger text: Off</button>
           <button id="btn-fullscreen" class="sheet-btn">Fullscreen</button>
@@ -521,6 +524,17 @@
       <div class="sheet-title">Keyboard shortcuts</div>
       <dl id="keys-list" class="keys-list"></dl>
       <button id="keys-close" class="sheet-btn primary">Back to the yard</button>
+    </div>
+  </div>
+
+  <!-- Standby (js/standby.js): over everything but the loading screen, while nobody has touched the game for minutes. The yard under it is not drawn. -->
+  <div id="standby" role="status" aria-live="off" hidden>
+    <div class="standby-box">
+      <div class="standby-logo"><span>YARD</span> <span>EMPIRE</span></div>
+      <div class="standby-title">Your yards are working</div>
+      <div id="standby-cash" class="standby-cash"></div>
+      <div id="standby-rate" class="standby-rate" hidden></div>
+      <div class="standby-wake">Touch the screen to come back</div>
     </div>
   </div>
 

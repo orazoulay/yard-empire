@@ -194,7 +194,17 @@ export class FeedbackMethods {
     }
   }
 
-  onHqToggle(open) { this.hqOpen = open; this.sfx.click(); }
+  onHqToggle(open) { this.hqOpen = open; this.hqCover(); this.sfx.click(); }
+  /**
+   * Whether the open Headquarters hides the whole yard: on a phone its panel is the size of the screen and not
+   * see-through, so the yard under it is not drawn (`unseen`, js/game/loop.js); on a wide screen the yard shows around
+   * it and is drawn as ever. Asked when it opens or closes and when the window changes its size. The panel's own size
+   * is read (its opening slide moves it by a few pixels, and does not change its size).
+   */
+  hqCover() {
+    const panel = this.hqOpen ? document.querySelector('#hq .hq') : null;
+    this.hqCovers = !!panel && panel.offsetWidth >= innerWidth - 1 && panel.offsetHeight >= innerHeight - 1;
+  }
   /** Open the Headquarters on the Construction tab, where the Workers' Park card is: the Motivation chip and the notices lead there. */
   openPark() { if (this.company.founded) this.hq.open('construction'); }
   /** The button of a notice about worker motivation. */

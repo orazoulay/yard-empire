@@ -16,6 +16,15 @@ export function isNativeApp(win = globalThis) {
   try { return win?.Capacitor?.isNativePlatform?.() === true; } catch { return false; }
 }
 
+/**
+ * True on a device that is held in the hand: inside the Android app, or where the main pointer is a finger (a phone, a
+ * tablet). Such a device has no fan and a small battery, and the game draws less on it (js/main.js).
+ * @param matches  a media query's answer, as matchMedia(q).matches gives it
+ */
+export function isHandheld(win = globalThis, matches = q => !!win?.matchMedia?.(q)?.matches) {
+  try { return isNativeApp(win) || matches('(pointer: coarse)') === true; } catch { return false; }
+}
+
 /** The shell version written in sw.js (`const VERSION = 'v9'`), or null if the text is not our service worker. */
 export function shellVersion(swText) {
   const m = /const VERSION = '([^']+)'/.exec(String(swText || ''));

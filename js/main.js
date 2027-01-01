@@ -5,7 +5,7 @@ import { createWorld, skyLight, islandRect, ISLAND_PLACES } from './world.js';
 import { setAnisotropy } from './textures.js';
 import { createRenderer } from './engine/renderer.js';
 import { AutoQuality } from './engine/quality.js';
-import { FramePace } from './engine/pace.js';
+import { FramePace, PACE } from './engine/pace.js';
 import { FrameStats, DebugPanel, debugWanted } from './engine/perf.js';
 import { Input } from './input.js';
 import { rayToGround } from './ui-logic.js';
@@ -41,7 +41,8 @@ import { RateMeter } from './sim/offline.js';
 import { initPwa } from './pwa.js';
 import { initNative } from './native.js';
 import { stats } from './stats.js';
-import { isNativeApp } from './pwa-detect.js';
+import { isNativeApp, isHandheld } from './pwa-detect.js';
+import { Standby } from './standby.js';
 import { updater } from './update.js';            // the Android app's own updater; null in a browser
 import { Account } from './account.js';
 import { CLOUD } from './config.js';
@@ -177,12 +178,18 @@ class Game {
     this.camZoom = 1; this.stillFor = 0; this.punch = 0;   // the camera moves with the player (see frame)
     // how fast this device draws (js/engine/perf.js), and the automatic graphics level that follows it (js/engine/quality.js)
     this.stats = new FrameStats();
-    this.autoQuality = new AutoQuality({ start: 'high' });
-    // how often it draws (js/engine/pace.js): every refresh while somebody plays, fewer after a minute with no touch, and with the Battery saver
-    this.pace = new FramePace({ saver: this.settings.batterySaver });
+    // A phone or a tablet has no fan and a small battery, and what it draws is what warms it. So 'auto' starts a level
+    // lower there and does not climb back in the same visit, and somebody playing gets 60 pictures a second at most
+    // where the screen could show 90 or 120; a computer starts on high and draws every refresh, as before.
+    const handheld = isHandheld();
+    this.autoQuality = new AutoQuality(handheld ? { start: 'balanced', climb: false } : { start: 'high' });
+    // how often it draws (js/engine/pace.js): every refresh while somebody plays (a phone's 60 at most), fewer ten seconds and a minute after the last touch, and with the Battery saver
+    this.pace = new FramePace({ saver: this.settings.batterySaver, cap: handheld ? PACE.play : 0 });
+    this.deepRest = false;   // a minute untouched: fewer pixels (js/game/loop.js, present)
     this.pace.touch(performance.now());
     this.settings.onChange(() => { this.pace.saver = this.settings.batterySaver; });
     for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(type, () => this.pace.touch(performance.now()), { capture: true, passive: true });
+    this.standby = new Standby(this);   // the dark screen over a game nobody has touched for minutes (js/standby.js); made here, before the page's own key handlers, so the key that wakes the game does nothing else
     this.debug = debugWanted() ? new DebugPanel(this) : null;
     this.applyGraphics();
     this.reveal = null;
@@ -220,7 +227,7 @@ class Game {
       ray.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1, 0.5).unproject(cam).sub(cam.position);
       this.tapPark(rayToGround(cam.position, ray));
     };
-    this.hqOpen = false;
+    this.hqOpen = false; this.hqCovers = false;   // open, and hiding the whole yard (js/game/feedback.js, hqCover)
     this.hq = new Headquarters(this);
     this.ui = new YardUi(this, new Pulse(scene));   // yard interface: needs the HUD, the settings, the sound and the Headquarters above
     this.store = bindStore(this);                      // the credit balance in the top bar, and the store behind it
@@ -232,10 +239,10 @@ class Game {
 
     this.clock = new FrameClock();
     this.resize();
-    addEventListener('resize', () => this.resize());
+    addEventListener('resize', () => { this.resize(); this.hqCover(); });
     addEventListener('visibilitychange', () => { if (document.hidden) this.save(); else this.pace.touch(performance.now()); this.autoQuality.rest(); });   // coming back to the game is a touch
     this.awayAtLoad();   // time away: paid now, or once the store has answered (js/game/saving.js); before the first save overwrites the last-seen time
-    this.renderer.setAnimationLoop(t => { if (this.input.steering) this.pace.touch(t); if (this.pace.due(t)) this.frame(); });   // a finger held on the stick sends no events, and is no rest
+    this.renderer.setAnimationLoop(t => { if (this.input.steering) this.pace.touch(t); this.standby.tick(t); this.pace.sheet = this.paused; if (this.pace.due(t)) this.frame(); });   // a finger held on the stick sends no events, and is no rest; the pace is told what covers the yard: the standby screen, or a sheet that stops the game
 
     let sold = 0;
     try { sold = Number(sessionStorage.getItem(SOLD_KEY)) || 0; sessionStorage.removeItem(SOLD_KEY); } catch { /* private mode */ }
@@ -272,12 +279,13 @@ addEventListener('yard:sync', e => { if (e.detail?.ok && !game.credits.online) g
 initPwa();
 initNative(game);
 // Play statistics (js/stats.js): how smoothly the game drew, read every ten seconds while it draws at its own pace
-// (not with the battery saver, and not while it rests), and noted with the graphics level as the game is left. After the
-// game is shown again the meter still holds the hidden gap among its last 120 frames, so no reading is taken until 3
-// seconds have passed and 120 more frames were drawn.
+// (not with the battery saver, not while it rests, and not under a sheet, the full-screen Headquarters or the standby
+// screen), and noted with the graphics level as the game is left. After the game is shown again, or draws at its own
+// pace again, the meter still holds the gap among its last 120 frames, so no reading is taken until 3 seconds have
+// passed and 120 more frames were drawn.
 let shownAgain = 0, framesAgain = 0;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { shownAgain = performance.now(); framesAgain = game.stats.n; } });
-setInterval(() => { const t = performance.now(); if (!document.hidden && t - shownAgain >= 3000 && game.stats.n - framesAgain >= 120 && !game.pace.saver && !game.pace.resting(t)) stats.sample(game.stats.read().fps); }, 10000);
+setInterval(() => { const t = performance.now(); if (!document.hidden && t - shownAgain >= 3000 && game.stats.n - framesAgain >= 120 && game.pace.playingFor(t) >= 3000 && !game.unseen) stats.sample(game.stats.read().fps); }, 10000);
 stats.onLeave = () => stats.smooth(game.quality?.name);
 // The player's switch as the game holds it: where the storage cannot be written the settings keep it in memory only.
 stats.muted = !game.settings.stats;
