@@ -5,7 +5,8 @@
 import { CLOUD } from '../js/config.js';
 import { supabaseTransport } from '../js/cloud.js';
 import { RANKS } from '../js/data/company.js';
-import { lastDays, index, series, parts, comingBack, funnel, ladders, visits, gates, health, guestsFrom } from './report.js';
+import { lastDays, index, series, parts, comingBack, funnel, worstStep, firstTimes, stops, ladders, visits, gates, health, guestsFrom } from './report.js';
+import { gameYards } from './yards.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -29,7 +30,9 @@ function sane(data) {
   const today = typeof o.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.today) ? o.today : new Date().toISOString().slice(0, 10);
   const days = Number.isInteger(o.days) && o.days > 0 && o.days <= 400 ? o.days : 30;
   const credits = obj(o.credits), used = obj(o.used), totals = obj(o.totals);
+  const stopped = obj(o.stopped);
   return { ...o, today, days, counts: list(o.counts), back: list(o.back), steps: list(o.steps), errors: list(o.errors),
+    stopped: { quiet: Number(stopped.quiet) || 7, yards: list(stopped.yards), places: list(stopped.places) },
     credits: { days: list(credits.days), items: list(credits.items), waiting: Number(credits.waiting) || 0 },
     used: Object.fromEntries(['players', 'contracts', 'research', 'routes', 'voyages', 'park', 'mission'].map(k => [k, Number(used[k]) || 0])),
     totals: Object.fromEntries(['accounts', 'guests', 'players'].map(k => [k, Number(totals[k]) || 0])) };
@@ -119,9 +122,22 @@ function block(title, wide, ...nodes) { const s = el('section', wide ? 'wide' : 
 const none = text => el('p', 'note', text);
 const steps = (head, list, name = s => s.step) => table(head, list.map(s => [name(s), num(s.n), pct(s.share), s.mid == null ? 'not known' : span(s.mid * 60)]));
 
+/** How soon new players get going, as figures: only what was timed is shown. */
+function firstFigures(t) {
+  const out = [];
+  if (t.started != null) out.push([pct(t.started), 'of first-time openers started to play']);
+  if (t.walk) out.push([span(t.walk.seconds), 'to the first steps']);
+  if (t.sale) out.push([span(t.sale.seconds), 'to the first sale'], [pct(t.sale.inTime), `sold within ${span(t.sale.target)}`]);
+  if (t.worker) out.push([span(t.worker.seconds), 'to the first worker'], [pct(t.worker.inTime), `hired within ${span(t.worker.target)}`]);
+  if (t.yard) out.push([span(t.yard.seconds), 'to the second yard']);
+  return out;
+}
+let YARDS = null;   // the game's yards with their purchases (owner/yards.js), made once: five hundred yards
+
 function draw(data) {
   const r = sane(data);
   const days = lastDays(r.today, r.days), get = index(r.counts), back = comingBack(r), far = ladders(r), v = visits(r), h = health(r), guests = guestsFrom(r);
+  const worst = worstStep(r), times = firstFigures(firstTimes(r)), stop = stops(r, (YARDS ||= gameYards()));
   const people = series(get, days, 'people'), opens = series(get, days, 'open');
   const counted = sum(people) > 0;   // with no address from the platform nobody is counted: openings are shown, and the page says so
   const big = el('div', 'big', num(counted ? people.at(-1) : opens.at(-1)));
@@ -150,7 +166,9 @@ function draw(data) {
       el('h3', '', 'The four gates'),
       ...gates(r).map(g => { const p = el('p', 'gate ' + (g.met ? 'met' : 'open')); p.append(el('b', '', g.name), el('em', '', g.met ? 'met' : 'not yet'), document.createTextNode(': ' + g.text)); return p; })),
     block('First minutes', false, meters(funnel(r).map((s, i) => meter(s.label, s.share, i === 0 ? num(s.n) : `${num(s.n)} · ${pct(s.share)}`))),
-      none('First visits only. Each line is a share of the line above it.')),
+      worst ? el('p', 'note', `Most are lost between "${worst.from}" and "${worst.to}": ${num(worst.lost)} of ${num(worst.of)} did not go on. That is the step to look at first.`) : null,
+      times.length ? el('h3', '', 'How soon') : null, times.length ? figures(times) : null,
+      none('First visits only. Each line is a share of the line above it. Times are averages, counted from the moment Start is pressed; a step that came after more than an hour is counted without its time.')),
     block('Visits', false, figures([[span(v.average), 'in the game per opening'], [num(v.openings), 'openings'], [span(v.load), 'to load']]),
       counted ? el('h3', '', 'Openings per day') : null, counted ? bars(opens, days, 'Openings') : null,   // otherwise People shows them already
       el('h3', '', 'How long the game stays on screen at a stretch'), meters(v.bands.map(b => meter(b.label, bands > 0 ? b.n / bands : 0, num(b.n))))),
@@ -160,6 +178,12 @@ function draw(data) {
       el('h3', '', 'What players use'), meters([['contracts', 'A contract'], ['research', 'A research'], ['routes', 'A truck route'], ['voyages', 'A voyage'], ['park', 'The park'], ['mission', 'A mission']]
         .map(([k, label]) => meter(label, r.used.players > 0 ? r.used[k] / r.used.players : 0, `${num(r.used[k])} of ${num(r.used.players)}`))),
       none('Yards: the first company of each player. Ranks and launches: of every company, since a sale keeps them. Play time: the middle one of those who got there; "not known": reached before counting began.')),
+    block('Where players stop', true,
+      stop.players ? figures([[num(stop.players), 'first companies'], [num(stop.gone), `not saved for ${stop.days} days or more`], [pct(stop.players ? stop.gone / stop.players : 0), 'of them gone quiet']]) : none('No saved game counted yet.'),
+      stop.rows.length ? table(['Yard', 'Stand here', 'Gone quiet', 'Of those who got this far'], stop.rows.map(x => [`${x.yard}. ${x.name}`, num(x.here), num(x.gone), pct(x.left)])) : null,
+      stop.buys.length ? el('h3', '', 'The purchases most players stopped in front of') : null,
+      stop.buys.length ? table(['Yard', 'Not bought', 'Players', 'Of all who went quiet'], stop.buys.slice(0, 15).map(x => [`${x.yard}. ${x.name}`, x.buy || 'not known', num(x.gone), pct(x.share)])) : null,
+      none(`The first company of each player, by where its last save stands. Gone quiet: no save for ${stop.days} days or more; some of them come back later. "Not bought": the purchase the player would have made next. A game reaches the server at its first purchase, so whoever left before it is in "First minutes" above, not here; and a guest's save is kept for 180 days (14 when it was saved only once), so older leavers are not counted.`)),
     block('Credits', false, figures([[num(sum(r.credits.days.map(d => Number(d[2]) || 0))), 'given'], [num(sum(r.credits.days.map(d => Number(d[3]) || 0))), 'spent'], [num(r.credits.waiting), 'waiting unspent']]),
       sources.size ? table(['Source', 'Given', 'Spent'], [...sources].sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).map(([s, [g, sp]]) => [s, num(g), num(sp)])) : null,
       el('h3', '', 'Bought most'),

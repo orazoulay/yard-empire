@@ -27,6 +27,7 @@ export function readSettings(saved) {
     reduceMotion: s.reduceMotion === true, largeText: s.largeText === true,
     batterySaver: s.batterySaver === true,   // fewer pictures a second (js/engine/pace.js): off until the player asks
     standby: s.standby !== false,   // the dark screen after minutes with no touch (js/standby.js): on until the player switches it off
+    plainNumbers: s.plainNumbers === true,   // big sums as powers of ten, "1.5e45" for "1.5QaDc" (js/format.js, bigNumbers): off until the player asks
     stats: s.stats !== false,   // play statistics (js/stats.js): nameless counts, on until the player switches them off
     moveHintSeen: s.moveHintSeen === true,
   };

@@ -202,6 +202,7 @@ export const CATEGORIES = {
   energy: { name: 'Energy', icon: '⚡' },
   automation: { name: 'Automation', icon: '🤖' },
   materials: { name: 'Advanced materials', icon: '💎' },
+  you: { name: 'You', icon: '🥾' },   // the player's own character: how fast it walks and from how far it reaches a pad
 };
 
 /**
@@ -244,6 +245,12 @@ export const RESEARCH = [
     effect: { type: 'mult', stat: 'storage', value: 2 } },
   { id: 'brand', cat: 'materials', name: 'Brand value', desc: 'Everything sells for 5% more, each level', cost: 50000000, rank: 5, levels: 12, costGrowth: 3,
     effect: { type: 'mult', stat: 'price', value: 1.05 } },
+  // The player's own character, in three levels each: a little faster on foot, and a longer reach at a pad. What it
+  // carries is bought in the yards (the backpacks), so nothing here touches it. Priced among the first yards' plots.
+  { id: 'boots', cat: 'you', name: 'Work boots', desc: 'You walk 6% faster, each level', cost: 8000, rank: 1, levels: 3, costGrowth: 6,
+    effect: { type: 'mult', stat: 'playerSpeed', value: 1.06 } },
+  { id: 'reach', cat: 'you', name: 'Long reach', desc: 'You pick up and put down from 15% further away, each level', cost: 12000, rank: 1, levels: 3, costGrowth: 6,
+    effect: { type: 'mult', stat: 'reach', value: 1.15 } },
   // Four for the late game, priced like the others: near the plots of the yards where they start to matter
   // (Metropolis upgrades run from 530 million to 20 billion). None of them raises a price, a machine's speed
   // or what a truck carries, so the most a company can earn in a second, which the leaderboard's bound is
@@ -287,6 +294,21 @@ export const TABS = [
   { id: 'records', name: 'Records' },
   { id: 'advisor', name: 'Advisor' },
 ];
+
+/**
+ * The tabs in five groups, as the rail at the side and the phone's "More" list show them: what to do today, the business
+ * itself, the people, growing, and the records. Every tab is in one group. The order of TABS is not this one and does
+ * not change: the number keys 1 to 9 and 0 open the first ten of TABS, as they always have.
+ */
+export const TAB_GROUPS = [
+  { id: 'today', name: 'Today', tabs: ['overview', 'goals', 'advisor'] },
+  { id: 'business', name: 'Business', tabs: ['businesses', 'contracts', 'logistics', 'market', 'port', 'spaceport'] },
+  { id: 'people', name: 'People', tabs: ['team', 'research'] },
+  { id: 'growth', name: 'Growth', tabs: ['finance', 'expansion', 'construction'] },
+  { id: 'records', name: 'Records', tabs: ['ranking', 'records'] },
+];
+/** The tabs' ids in the order the rail shows them: group after group. The arrow keys walk the rail in this order. */
+export const railOrder = () => TAB_GROUPS.flatMap(g => g.tabs);
 
 /**
  * The roadmap. Only locations with playable: true exist in the game; the rest are plans, shown as such.

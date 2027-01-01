@@ -7,6 +7,7 @@ import { ITEMS } from '../data/areas.js';
 import { siteBlocks, siteEntrance, insideOf, stagePart, siteSign, lotOf, isPark, stagesShown } from '../sim/site.js';
 import { signNear, parkShowAt, parkSmoke, parkShown, atPark, SHOW_SECONDS } from '../sim/park.js';
 import { PARK_TUNE } from '../audio.js';
+import { stats } from '../stats.js';
 
 const BUSY_FOR = 25;                     // seconds the builders keep working after goods reached the site
 const PARK_AT = { x: (SITE.park.minX + SITE.park.maxX) / 2, z: (SITE.park.minZ + SITE.park.maxZ) / 2 };   // the middle of the park's plot
@@ -133,6 +134,7 @@ export class SiteMethods {
     if (!a || a.open) return;
     a.buildOpen();
     this.applyLooks();   // the yard that has just opened gets the looks bought with credits: its floor, its flag, its shop
+    if (a === this.areas[1]) stats.step('yard');   // play statistics: a new player opened the second yard in the first visit (js/stats.js)
     this._views = null; this._blocks = null;
     // The last yard of the Space Industry opens the spaceport with it: the camera shows the yard and the pad south of it.
     this.reveal = id === SPACE.opensWith ? (this.syncPad(), this.padReveal(a)) : { t: 0, dur: 3.4, target: a.center };

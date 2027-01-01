@@ -6,12 +6,13 @@ import { release } from './engine/materials.js';
 import { ground, wornGround } from './textures.js';
 import { buildFence, gatePaint } from './fences.js';
 import { GROUNDS, lookOf } from './data/looks.js';
-import { createStation, Plot } from './stations.js';
+import { createStation, Plot, GateAhead } from './stations.js';
 import { Worker } from './characters.js';
 import { AREAS, gateGeom, doorOf } from './data/areas.js';
 import { buildBridge } from './gfx/bridge.js';
 import { addFenceLamps, dressYard, makeSignpost } from './scenery.js';
 import { wayAround, wearPaths } from './sim/yard.js';
+import { gateAhead } from './sim/goals.js';
 import { SITE } from './data/builds.js';
 import { fenceRuns } from './sim/site.js';
 import { roleFor } from './sim/jobs.js';
@@ -353,8 +354,12 @@ export class Area {
 
   spawnNextPlot() {
     if (this.plot) { this.plot.dispose(); this.plot = null; }
-    const next = this.game.econ.nextUpgrade(this.id);
+    if (this.ahead) { this.ahead.dispose(); this.ahead = null; }
+    const econ = this.game.econ, next = econ.nextUpgrade(this.id);
     if (!next) return;
+    // the gate shows its price one purchase before its turn (GateAhead, js/stations.js)
+    const gate = this.cfg.gate && gateAhead(econ.upgrades.filter(u => u.area === this.id && !econ.unlocked[u.id]));
+    if (gate) { const gg = gateGeom(this.bounds, this.cfg.gate); this.ahead = new GateAhead(this.game, gate, AREAS.find(a => a.id === this.cfg.gate.next)?.name || 'the next yard', gg.x, gg.z); }
     let x, z;
     if (next.gate) {
       const gg = gateGeom(this.bounds, this.cfg.gate);

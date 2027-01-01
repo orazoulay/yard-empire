@@ -7,7 +7,8 @@ import { AREAS } from '../data/areas.js';
 import { BUILDS, SITE } from '../data/builds.js';
 import { icon } from '../icons.js';
 import { saleLines, bankLines } from '../sim/store.js';
-import { siteShiftText, parkView, meterAt } from '../sim/hqview.js';
+import { siteShiftText, parkView, meterAt, empireRows, empireTotals } from '../sim/hqview.js';
+import { worldOf } from '../data/worlds.js';
 
 const ACTIVITY_ICON = { barbecue: 'barbecue', concert: 'concert', festival: 'star' };
 
@@ -102,19 +103,29 @@ export class HqBuild {
    * it costs or what is still missing (js/sim/company.js, worldStates). Travelling loads the game again in that world.
    */
   worldsSection() {
-    const c = this.company, list = c.worldStates();
-    if (list.length < 2) return null;
-    const far = this.game.econ.farRate;
+    const c = this.company, econ = this.game.econ;
+    if (c.worldStates().length < 2) return null;
+    const far = econ.farRate;
+    // The empire at a glance (empireRows, js/sim/hqview.js): every world with its open yards and what it keeps. The world
+    // that is loaded keeps what the top bar shows; another is known by what it brought in, after its costs, when it was left.
+    const list = empireRows(c.worldStates(), n => econ.areas.filter(id => worldOf(id) === n).length,
+      n => (n === c.world ? (c.founded ? c.summary().profit : 0) : Math.max(0, (econ.rates[n]?.rate || 0) - (econ.rates[n]?.costs || 0))));
+    const all = empireTotals(list);
     const cards = list.map(w => h('article', { class: 'hq-card place' + (w.state === 'here' ? ' here' : '') },
       h('header', {}, h('h4', { text: w.name }),
         h('span', { class: 'hq-chip ' + (w.state === 'here' ? 'good' : w.state === 'open' ? '' : 'dim'), text: w.state === 'here' ? 'You are here' : w.state === 'open' ? 'Open' : `${w.yards} yards` })),
-      h('div', { class: 'hq-sub', text: w.pitch }),
+      // a world that is open is told by its figures; one that is not, by what it is
+      w.keeps == null ? h('div', { class: 'hq-sub', text: w.pitch }) : bar(w.share),
+      w.keeps == null ? null : row(`${w.open} of ${w.yards} yards open`, h('span', {}, ...withAmount(`$${fmt(w.keeps * 60)} a minute`, w.keeps * 60))),
+      w.needs ? h('p', { class: 'hq-note hq-sale-line' + (w.alert ? ' warn' : '') }, icon(w.alert ? 'bell' : 'check'), h('span', { text: w.needs })) : null,
       w.state === 'locked' ? h('ul', { class: 'hq-needs' }, h('li', { text: 'Still to do: ' + w.lock })) : null,
       w.state === 'open' ? h('div', { class: 'hq-actions' }, this.button_(`Travel to ${w.name}`, 'world-go-' + w.id, () => { this.game.sfx.click(); this.game.goToWorld(w.id); }, { cls: 'primary' })) : null,
       w.state === 'ready' || w.state === 'short' ? h('div', { class: 'hq-actions' },
         this.button_(`Open ${w.name}: ${money(w.cost)}`, 'world-open-' + w.id, () => this.act('world', () => c.openWorld(w.id) && w), { cls: 'primary', disabled: w.state === 'short', exact: w.cost })) : null));
     return section('Worlds', note('Every world is a map of its own, with new yards and goods. One cash and one company run through all of them, and the worlds you are not in keep working as you left them.'
-      + (far > 0 ? ` Your other worlds bring in ${money(far)} a second.` : '')), ...cards);
+      + (far > 0 ? ` Your other worlds bring in ${money(far)} a second.` : '')),
+    h('p', { class: 'hq-note', 'data-key': 'empire-sum' }, h('b', { text: 'Your empire: ' }),
+      h('span', {}, ...withAmount(`${all.worlds} of ${all.of} worlds and ${all.yards} of ${all.yardsOf} yards open, $${fmt(all.keeps * 60)} a minute in all.`, all.keeps * 60))), ...cards);
   }
   /** The yards of a later world, district by district, in place of the first world's road ahead. */
   districts() {

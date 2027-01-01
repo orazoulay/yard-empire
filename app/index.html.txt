@@ -31,6 +31,7 @@
   <link rel="modulepreload" href="js/sim/offline.js">
   <link rel="modulepreload" href="js/data/company.js">
   <link rel="modulepreload" href="js/data/materials.js">
+  <link rel="modulepreload" href="js/sim/goals.js">
   <link rel="modulepreload" href="js/stats.js">
   <link rel="modulepreload" href="js/config.js">
   <link rel="modulepreload" href="js/errors.js">
@@ -116,10 +117,6 @@
   <link rel="modulepreload" href="js/hq/market.js">
   <link rel="modulepreload" href="js/hq/port.js">
   <link rel="modulepreload" href="js/hq/build.js">
-  <link rel="modulepreload" href="js/hq/spaceport.js">
-  <link rel="modulepreload" href="js/hq/records.js">
-  <link rel="modulepreload" href="js/hq/advisor.js">
-  <link rel="modulepreload" href="js/sim/advice.js">
   <link rel="modulepreload" href="js/data/worlds.js">
   <link rel="modulepreload" href="js/data/worlds/balance.js">
   <link rel="modulepreload" href="js/data/worlds/w2.js">
@@ -132,6 +129,10 @@
   <link rel="modulepreload" href="js/data/worlds/w8.js">
   <link rel="modulepreload" href="js/data/worlds/w9.js">
   <link rel="modulepreload" href="js/data/worlds/w10.js">
+  <link rel="modulepreload" href="js/hq/spaceport.js">
+  <link rel="modulepreload" href="js/hq/records.js">
+  <link rel="modulepreload" href="js/hq/advisor.js">
+  <link rel="modulepreload" href="js/sim/advice.js">
   <link rel="modulepreload" href="js/game/worlds.js">
   <link rel="modulepreload" href="js/settings.js">
   <link rel="modulepreload" href="js/audio.js">
@@ -170,6 +171,7 @@
   <link rel="modulepreload" href="js/game/graphics.js">
   <link rel="modulepreload" href="js/game/movement.js">
   <link rel="modulepreload" href="js/game/feedback.js">
+  <link rel="modulepreload" href="js/sim/floor.js">
   <link rel="modulepreload" href="js/game/company-chores.js">
   <link rel="modulepreload" href="js/sim/helpers.js">
   <link rel="modulepreload" href="js/game/site.js">
@@ -179,6 +181,9 @@
   <link rel="modulepreload" href="js/game/overview.js">
   <link rel="modulepreload" href="js/game/store.js">
   <link rel="modulepreload" href="js/game/looks.js">
+  <link rel="modulepreload" href="js/game/floor.js">
+  <link rel="modulepreload" href="js/game/quests.js">
+  <link rel="modulepreload" href="js/sim/quests.js">
   <!-- /modules -->
 </head>
 <body>
@@ -209,7 +214,7 @@
         </div>
       </div>
       <div class="top-row">
-        <button id="area-chip" class="pill small" aria-haspopup="dialog" aria-label="Go to a yard"><span class="dot"></span><span id="area-name">Sawmill Yard</span><span id="area-count" class="muted">1/2</span></button>
+        <button id="area-chip" class="pill small" aria-haspopup="dialog" aria-label="Go to a yard"><span class="dot"></span><span id="area-name">Sawmill Yard</span><span id="area-count" class="muted">1/2</span><span id="area-bar" class="area-bar" aria-hidden="true"><i id="area-fill"></i><b id="area-mark" hidden></b></span></button>
         <div class="top-sub">
           <div id="save-status" class="status" hidden><span id="save-icon" class="s-icon"></span><span id="save-text"></span></div>
           <button id="rank-btn" class="icon-btn mini rank" aria-label="Ranking" hidden><span id="rank-icon" class="s-icon"></span><span id="rank-place" class="rank-place" hidden></span></button>
@@ -238,6 +243,12 @@
           <span class="o-progress">
             <span class="bar"><span class="fill" id="obj-fill"></span></span>
             <span class="o-sub" id="obj-sub"></span>
+          </span>
+          <!-- The quest of the floor's chain (js/game/quests.js): one is always here once the tutorial is over. -->
+          <span class="o-quest" id="quest" hidden>
+            <span class="q-text" id="quest-text"></span><span class="q-count" id="quest-count"></span>
+            <span class="bar"><span class="fill" id="quest-fill"></span></span>
+            <span class="q-reward" id="quest-reward"></span>
           </span>
         </span>
       </button>
@@ -281,6 +292,8 @@
           <div class="sheet-note small">Draws 30 pictures a second instead of 60 or more, so the device stays cooler and the battery lasts longer. The game plays at the same speed.</div>
           <button id="btn-standby" class="sheet-btn toggle">Standby screen: On</button>
           <div class="sheet-note small">After 3 minutes with no touch the screen goes dark. The yards keep working and pay in full, and the device stays cool. A touch brings the game back.</div>
+          <button id="btn-numbers" class="sheet-btn toggle">Numbers as powers of ten: Off</button>
+          <div class="sheet-note small">Off: $1.5QaDc. On: $1.5e45. For the big sums of the later worlds; sums under a quadrillion stay as they are.</div>
           <button id="btn-motion" class="sheet-btn toggle">Reduce motion: Off</button>
           <button id="btn-text" class="sheet-btn toggle">Larger text: Off</button>
           <button id="btn-fullscreen" class="sheet-btn">Fullscreen</button>
@@ -417,7 +430,7 @@
       <div class="off-text">While you were away your workers earned</div>
       <div class="off-amount">
         <svg class="bill" viewBox="0 0 32 20" aria-hidden="true"><rect x="1" y="1" width="30" height="18" rx="3" fill="#3ec25e" stroke="#1f8c3a" stroke-width="2"/><circle cx="16" cy="10" r="4.5" fill="none" stroke="#1f8c3a" stroke-width="2"/></svg>
-        <span id="off-amount"></span>
+        <span id="off-amount"></span><span id="off-count" aria-hidden="true" hidden></span>
       </div>
       <dl class="off-facts">
         <div><dt>Away for</dt><dd id="off-away"></dd></div>
@@ -427,6 +440,9 @@
       </dl>
       <div class="off-text" id="off-ships" hidden></div>
       <div class="off-text" id="off-space" hidden></div>
+      <div class="off-text" id="off-day" hidden></div>
+      <div class="off-text" id="off-mood" hidden></div>
+      <div class="off-text off-next" id="off-next" hidden></div>
       <button id="off-collect" class="sheet-btn primary">Collect</button>
     </div>
   </div>
@@ -513,6 +529,8 @@
       <h3 id="money-costs-title" class="group-title">Where the costs go</h3>
       <dl id="money-costs" class="money-rows small"></dl>
       <div id="money-note" class="sheet-note small"></div>
+      <h3 id="money-away-title" class="group-title" hidden>While you are away</h3>
+      <div id="money-away" class="sheet-note small" hidden></div>
       <button id="money-finance" class="sheet-btn" hidden>Open Finance</button>
       <button id="money-close" class="sheet-btn primary">Back to the yard</button>
     </div>

@@ -72,9 +72,10 @@ const settle = (kick, dt, rate = 5) => Math.max(0, kick - dt * rate);
 export class Zone {
   /** @param front  how far the zone is stretched toward the camera (0 = a plain circle) */
   constructor(x, z, radius, kind, station, front = 0) { this.x = x; this.z = z; this.radius = radius; this.kind = kind; this.station = station; this.front = front; }
-  contains(p) {
+  /** @param reach  how much further than the zone's own radius still counts: the player's Long reach (research), 1 for everybody else */
+  contains(p, reach = 1) {
     const nearZ = this.z + Math.max(0, Math.min(this.front, p.z - this.z));   // the nearest point of the middle line
-    return Math.hypot(p.x - this.x, p.z - nearZ) <= this.radius;
+    return Math.hypot(p.x - this.x, p.z - nearZ) <= this.radius * reach;
   }
 }
 
@@ -312,7 +313,7 @@ export class ProcessorStation extends Station {
     if (lamp !== this.lampState) { this.lampState = lamp; this.lamp.material.color.setHex(LAMP[lamp]); }
     if (lamp === 'run') this.lamp.scale.setScalar(1 + Math.sin(this.t * 6) * 0.12);
     else if (lamp === 'full') { this.blink = (this.blink || 0) + dt; this.lamp.scale.setScalar(1.05 + Math.max(0, Math.sin(this.blink * 7)) * 0.3); }   // stopped: its output pad is full
-    else this.lamp.scale.setScalar(1);
+    else this.lamp.scale.setScalar(this.idle > 6 && this.sim.missing ? 1 + Math.max(0, Math.sin(this.idle * 3.2)) * 0.28 : 1);   // standing still for want of a material: the yellow lamp beats slowly
     const fx = this.fx;
     if (fx && busy && (this.fxIn -= dt) <= 0) {
       this.fxIn = fx.every;
@@ -532,6 +533,40 @@ export class Plot extends Zone {
   }
   update() {}
   dispose() { this.game.scene.remove(this.pad); this.game.labels.remove(this.label); }
+}
+
+/** A soft round light on the ground, in the gate's yellow: drawn once for every gate that shows its price early. */
+let glowImage = null;
+function glowDisc(size) {
+  if (!glowImage) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), fade = g.createRadialGradient(64, 64, 6, 64, 64, 64);
+    fade.addColorStop(0, 'rgba(255,210,63,0.75)'); fade.addColorStop(0.55, 'rgba(255,210,63,0.28)'); fade.addColorStop(1, 'rgba(255,210,63,0)');
+    g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
+    glowImage = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: glowImage, transparent: true, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; return m;
+}
+
+/**
+ * The gate, one purchase before its turn (gateAhead, js/sim/goals.js): light lies on the ground before it and a small
+ * label over it names the yard it opens and its price, so the goal after this one is in sight before this one is done.
+ * It is no zone: it takes no money and no arrow leads to it. Once it is the gate's turn its own plot takes over.
+ */
+export class GateAhead {
+  /** @param gate  the gate as the economy has it; @param opens  the name of the yard behind it; x, z: the middle of the gate */
+  constructor(game, gate, opens, x, z) {
+    this.game = game;
+    this.glow = glowDisc(7); this.glow.position.set(x, 0.03, z); game.scene.add(this.glow);
+    const lock = game.econ.lockOf(gate.id);   // a gate that needs a rank says so, as its plot will
+    const html = `<span class="name">Next: ${opens}</span><span class="cost">${lock || '$' + fmt(gate.cost)}</span>`;
+    this.label = game.labels.add('gate-ahead' + (lock ? ' locked' : ''), html, () => ({ x, y: 2.5, z }));
+  }
+  dispose() {
+    this.game.scene.remove(this.glow); this.game.labels.remove(this.label);
+    this.glow.geometry.dispose(); this.glow.material.dispose();   // the picture is shared: it stays
+  }
 }
 
 export function createStation(game, area, cfg) {

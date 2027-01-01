@@ -93,12 +93,79 @@ export function guestsFrom(r) {
   return r.since && lastDays(r.today, r.days + 31)[0] < r.since ? r.since : null;
 }
 
-/** The first minutes of a first visit, each step with its share of the one before. */
+/**
+ * The first minutes of a first visit, each step with its share of the one before. The two steps a game that does not
+ * note them yet leaves at zero (the first walk and the second yard) are left out while nothing was counted for them, so
+ * that a step nobody could report does not read as one everybody failed. `lost`: how many of the step before did not
+ * get here.
+ */
 export function funnel(r) {
   r = safe(r);
   const steps = [['Opened for the first time', total(r, 'open.first')], ['Game loaded', total(r, 'ready.first')], ['Pressed Start', total(r, 'start')],
-    ['Picked up logs', total(r, 'tutorial', '1')], ['Logs on the saw', total(r, 'tutorial', '2')], ['First sale', total(r, 'tutorial', '3')], ['First worker hired', total(r, 'tutorial', '4')]];
-  return steps.map(([label, n], i) => ({ label, n, share: i === 0 ? (n > 0 ? 1 : 0) : share(n, steps[i - 1][1]) }));
+    ['Walked', total(r, 'tutorial', 'move'), true], ['Picked up logs', total(r, 'tutorial', '1')], ['Logs on the saw', total(r, 'tutorial', '2')],
+    ['First sale', total(r, 'tutorial', '3')], ['First worker hired', total(r, 'tutorial', '4')], ['Second yard opened', total(r, 'tutorial', 'yard2'), true]]
+    .filter(([, n, optional]) => !optional || n > 0);
+  return steps.map(([label, n], i) => ({ label, n, share: i === 0 ? (n > 0 ? 1 : 0) : share(n, steps[i - 1][1]), lost: i === 0 ? 0 : Math.max(0, steps[i - 1][1] - n) }));
+}
+/**
+ * The step of the first minutes that loses most people: the one to look at first. Null while nothing was lost.
+ * @returns {{ from: string, to: string, lost: number, of: number } | null}
+ */
+export function worstStep(r) {
+  const steps = funnel(r);
+  let worst = null;
+  steps.forEach((s, i) => { if (i > 0 && s.lost > 0 && (!worst || s.lost > worst.lost)) worst = { from: steps[i - 1].label, to: s.label, lost: s.lost, of: steps[i - 1].n }; });
+  return worst;
+}
+/**
+ * How soon a new player gets going, from the moment Start is pressed. `started`: the share of first-time openers who
+ * walked. For each step: how many were timed, their average seconds, and for the two steps the game is paced for (a
+ * sale within 30 seconds, a worker within 3 minutes) the share that made it in time. Null where nothing was timed: a
+ * game that does not send the times yet.
+ */
+export function firstTimes(r) {
+  r = safe(r);
+  const get = index(r.counts), days = window_(r);
+  const sum = part => days.reduce((s, d) => { const c = get(d, 'tutorial', part); return { n: s.n + c.n, total: s.total + c.total }; }, { n: 0, total: 0 });
+  const timeOf = (part, target = 0) => {
+    const t = sum(part + '.time');
+    if (!t.n) return null;
+    return { n: t.n, seconds: Math.round(t.total / t.n), ...(target ? { target, inTime: share(sum(part + '.fast').n, t.n) } : {}) };
+  };
+  const opened = total(r, 'open.first'), walked = total(r, 'tutorial', 'move');
+  return { started: walked > 0 && opened > 0 ? Math.min(1, walked / opened) : null, walk: timeOf('move'), sale: timeOf('3', 30), worker: timeOf('4', 180), yard: timeOf('yard2') };
+}
+
+/**
+ * Where players stop (public.stat_stops): the first companies by the yard they stand in, with those of them who have
+ * not saved for `days` days, and the purchases most of them went quiet in front of.
+ * @param {any} r
+ * @param {{ name: string, buys: string[] }[]} yards  the game's yards in the order they open, each with its purchases in the order they are bought (the gate last)
+ * @returns {{ days: number, players: number, gone: number,
+ *   rows: { yard: number, name: string, here: number, gone: number, reached: number, left: number }[],
+ *   buys: { yard: number, name: string, buy: string, gone: number, share: number }[] }}
+ *   rows: the yards somebody stands in, in order; reached: the players who got to this yard or further; left: the share of
+ *   them who went quiet here. buys: the purchases, most left first; buy is '' where the save's numbers name none.
+ */
+export function stops(r, yards = []) {
+  const st = r?.stopped && typeof r.stopped === 'object' ? r.stopped : {};
+  const days = Number.isInteger(st.quiet) && st.quiet > 0 ? st.quiet : 7;
+  const int = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+  const per = rowsOf(st.yards).map(([y, gone, n]) => ({ yard: int(y), gone: int(gone), here: int(n) })).filter(x => x.yard > 0 && x.here > 0).sort((a, b) => a.yard - b.yard);
+  const players = per.reduce((s, x) => s + x.here, 0), gone = per.reduce((s, x) => s + Math.min(x.gone, x.here), 0);
+  let further = players;
+  const rows = per.map(x => {
+    const reached = further;
+    further -= x.here;
+    return { yard: x.yard, name: yards[x.yard - 1]?.name || `Yard ${x.yard}`, here: x.here, gone: Math.min(x.gone, x.here), reached, left: share(Math.min(x.gone, x.here), reached) };
+  });
+  const before = [0];   // before[i]: the purchases of the yards ahead of yard i + 1
+  for (const y of yards) before.push(before.at(-1) + (Array.isArray(y.buys) ? y.buys.length : 0));
+  const buys = rowsOf(st.places).map(([y, bought, n]) => {
+    const yard = int(y), list = yards[yard - 1]?.buys, at = int(bought) - (before[yard - 1] ?? NaN);
+    return { yard, name: yards[yard - 1]?.name || `Yard ${yard}`, buy: Array.isArray(list) && at >= 0 && at < list.length ? String(list[at]) : '', gone: int(n), share: share(int(n), gone) };
+  }).filter(x => x.yard > 0 && x.gone > 0).sort((a, b) => b.gone - a.gone || a.yard - b.yard);
+  return { days, players, gone, rows, buys };
 }
 
 /** How far players got: each step of each ladder as a share of all players (those on yard 1), with the middle play time in minutes. */

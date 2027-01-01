@@ -7,6 +7,7 @@ import { ITEMS } from '../data/areas.js';
 import { fmt } from '../format.js';
 import { MOMENTS, feelOf } from '../ui-logic.js';
 import { EFFECT_ICON } from '../icons.js';
+import { reachesNext } from '../sim/floor.js';
 
 const SHOCK_RING = new THREE.RingGeometry(0.86, 1, 48);   // the shape of every ring that spreads over the ground (shock)
 // What a fall of worker motivation says, by the state it fell to; 'empty' is the meter at zero (js/sim/company.js, wearBy).
@@ -49,8 +50,9 @@ export class FeedbackMethods {
   onPickup(ch) {
     if (ch !== this.player) return;
     this.sfx.pickup(ch.carry.count); this.settings.buzz(6);
+    this.questNote?.('collect');   // the quest on the card may count it (js/game/quests.js)
   }
-  onDrop(ch) { if (ch === this.player) this.sfx.drop(); }
+  onDrop(ch) { if (ch === this.player) { this.sfx.drop(); this.questNote?.('carry'); } }
   onBatch(station, batches = 1) {
     this.company.batch(station.area, station.recipeId, batches);
     if (!this.near(station.x, station.z)) return;
@@ -74,7 +76,7 @@ export class FeedbackMethods {
 
   onSell(item, ch, shop) {
     // The company decides: sold for cash, or stocked in the warehouse for a running contract.
-    const mine = ch === this.player, head = ch.headPos;
+    const mine = ch === this.player, head = ch.headPos, before = this.econ.cash;
     const sale = this.company.sale(item, shop.area, mine), price = sale.price;
     // Pay for time away is measured at the normal price, not the market's: leaving at a high price must not pay it for hours.
     const normal = this.econ.price(item);
@@ -90,7 +92,12 @@ export class FeedbackMethods {
     if (mine) {
       this.fx.money(head, () => this.hud.bumpCash());
       this.fx.sum('cash', head.clone().add(new THREE.Vector3(0.8, 0.6, 0)), sale.space ? sale.cash : price);   // yard interface: sales in a row add up to one number
-      this.sfx.cash(); this.settings.buzz(8);
+      this.sfx.cash(this.fx.sums.cash?.tally.count || 1); this.settings.buzz(8);
+      this.questNote?.('sell');   // each good of a run rings a little higher, as the stack does when it is picked up
+      // the two sales that stand out (js/game/floor.js): a new player's first, and the one that brings the cash up to the price of the yard's next purchase
+      const next = this.econ.nextUpgrade(this.playerArea.id);
+      if (!this.firstSold && this.tutorial.firstSale) this.firstSaleMoment(ch);
+      else if (next && !this.econ.lockOf(next.id) && reachesNext(before, this.econ.cash, this.econ.remaining(next.id))) this.bigSaleMoment();
     } else {
       this.meter.add(normal);   // only worker sales count toward offline earnings
       if (this.near(ch.pos.x, ch.pos.z)) this.fx.money(head, () => this.hud.bumpCash());

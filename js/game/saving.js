@@ -1,6 +1,7 @@
 // Saving, and paying for time away: the save is the economy as JSON beside the account's key; checkOffline pays
 // what the yards earned while the game was closed or asleep.
-import { offlineEarnings, awaySeconds, OFFLINE_EFFICIENCY } from '../sim/offline.js';
+import { offlineEarnings, awaySeconds, awayAhead, OFFLINE_EFFICIENCY } from '../sim/offline.js';
+import { pointsOf } from '../sim/motivation.js';
 import { today } from './company-chores.js';
 import { awayPay, flagValue } from '../sim/store.js';
 
@@ -17,6 +18,7 @@ export class SavingMethods {
   checkOffline() {
     if (this.offlineOpen) return;
     const now = Date.now();
+    const dayWas = this.company.away.day, moodWas = this.company.motivationOn ? pointsOf(this.company.motivation.level) : null;   // for the sheet's lines about what happened meanwhile
     this.company.refreshGoals(today());          // a new day refills the allowance for time away
     const terms = this.company.offlineTerms();   // wages and upkeep come off; the limit is what is left of today's allowance
     const away = (now - this.econ.lastSeen) / 1000;
@@ -42,7 +44,9 @@ export class SavingMethods {
     this.offlineOpen = true;
     // yard interface: the sheet gets the terms of the pay as figures (how long away, the share, what is left of today) and words them itself
     this.hud.showOffline({ earned: Math.floor(r.earned * times), seconds: r.seconds, capped: r.capped, away, share: terms.share || OFFLINE_EFFICIENCY,
-      afterCosts: terms.costs > 0, left: this.company.awayLeft(), allowance: this.company.awayAllowance(), times, accountant: this.company.mods.awayPay > 1, ships: sea, space }, () => {
+      afterCosts: terms.costs > 0, left: this.company.awayLeft(), allowance: this.company.awayAllowance(), times, accountant: this.company.mods.awayPay > 1, ships: sea, space,
+      newDay: dayWas > 0 && this.company.away.day > dayWas && this.company.founded, mood: moodWas == null ? null : { was: moodWas, now: pointsOf(this.company.motivation.level) },
+      next: this.awayAhead(this.econ.workerRate) }, () => {
       this.offlineOpen = false;
       this.company.earn(awayPay(this.company, r.earned).earned);
       this.hud.setCash(this.econ.cash);
@@ -51,6 +55,16 @@ export class SavingMethods {
       for (let i = 0; i < 10; i++) setTimeout(() => this.fx.money(this.player.headPos, () => this.hud.bumpCash()), i * 45);
       this.save();
     });
+  }
+
+  /**
+   * What an absence that starts now would pay (awayAhead, js/sim/offline.js): the workers' rate without the timed boosts
+   * and the worlds that are not loaded, at the share and for what is left of today's allowance, as checkOffline pays it.
+   * @param rate  the workers' rate to reckon with: the calm rate of this moment, or the saved one on the way back in
+   */
+  awayAhead(rate = this.calmRate.rate) {
+    const terms = this.company.offlineTerms();
+    return awayAhead({ rate: rate + (this.econ.farRate || 0), ...terms });
   }
 
   /**

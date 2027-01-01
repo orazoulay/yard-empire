@@ -52,6 +52,9 @@ export class Stats {
     this.again = false;      // an opening after a long time hidden: not a first visit any more
     this.shownAt = now(); this.hiddenAt = 0;
     this.errors = 0; this.fpsSum = 0; this.fpsN = 0;
+    this.startedAt = 0;      // when Start was pressed in this page load: the steps of the first minutes are timed from it
+    /** @type {Set<string>} */
+    this.told = new Set();   // the steps of the first minutes noted in this page load: each is noted once
     /** @type {(() => void) | null} */
     this.onLeave = null;     // called as the game is hidden, before the request: the game adds what it measured (js/main.js)
   }
@@ -74,6 +77,7 @@ export class Stats {
   }
   /** Keep one note for the next request. */
   note(name, a, b) {
+    if (name === 'start' && !this.startedAt) this.startedAt = this.now();   // kept with the switch off too: it is sent nowhere
     if (!this.on) return;
     this.list.push(b !== undefined ? [name, a, b] : a !== undefined ? [name, a] : [name]);
     if (this.list.length > KEPT) this.list.splice(0, this.list.length - KEPT);
@@ -86,6 +90,18 @@ export class Stats {
   }
   /** The page started. `first`: nobody has pressed Start in this browser yet. */
   open(first) { this.first = !!first; this.note('open'); this.send(); }
+  /** Whole seconds since Start was pressed; undefined before it, so that a note is then sent without a time. */
+  since() { return this.startedAt ? Math.max(0, Math.round((this.now() - this.startedAt) / 1000)) : undefined; }
+  /**
+   * A step of the first minutes outside the tutorial was reached: 'move' (the player walked for the first time) or 'yard'
+   * (the second yard opened). Noted once, with the seconds since Start, and only in the page load that began as a first
+   * visit: the owner's page reads from it how many of those who open the game start to play, and how soon.
+   */
+  step(name) {
+    if (!this.first || this.told.has(name)) return;
+    this.told.add(name);
+    this.note('first', name, this.since());
+  }
   /** The error dialog showed something (js/errors.js). */
   error(text, place) {
     if (this.errors++ >= ERRORS) return;

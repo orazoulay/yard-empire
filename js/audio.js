@@ -52,6 +52,12 @@ export function notesAt(tune, step) {
 /** How long a tune is before it starts again, in seconds. */
 export const tuneLength = tune => tune.beat * tune.bar * tune.chords.length;
 
+/**
+ * How much higher the till's bell rings for the `run`-th sale of a run: a sixth of a tone a sale, and no higher than a
+ * fifth, so that a full backpack sold in one go climbs and a hundred goods do not whistle.
+ */
+export const cashPitch = run => Math.pow(2, Math.min(7, Math.max(0, (Number(run) || 1) - 1) / 3) / 12);
+
 export class Sfx {
   constructor(settings) {
     this.settings = settings;
@@ -134,11 +140,30 @@ export class Sfx {
   /** Pitch climbs with the stack, the classic "filling up" feel. */
   pickup(count) { if (this.ok('pickup', 45)) this.tone(440 * Math.pow(1.045, Math.min(count, 24)), 0.07, { type: 'triangle', gain: 0.16 }); }
   drop() { if (this.ok('drop', 45)) this.tone(300, 0.07, { type: 'triangle', gain: 0.14, slide: 0.7 }); }
-  /** A till: the drawer's click, then the bell. */
-  cash() {
+  /** A till: the drawer's click, then the bell. `run`: which sale of a run this is; the bell climbs a little with each, and stays once it is a fifth up. */
+  cash(run = 1) {
     if (!this.ok('cash', 60)) return;
+    const up = cashPitch(run);
     this.noise(0.03, { gain: 0.08, freq: 3200, q: 2 });
-    this.tone(NOTE.E6, 0.09, { gain: 0.12, delay: 0.02 }); this.tone(NOTE.C7, 0.22, { gain: 0.1, delay: 0.07 }); this.tone(NOTE.C7 * 1.5, 0.3, { gain: 0.03, delay: 0.07 });
+    this.tone(NOTE.E6 * up, 0.09, { gain: 0.12, delay: 0.02 }); this.tone(NOTE.C7 * up, 0.22, { gain: 0.1, delay: 0.07 }); this.tone(NOTE.C7 * 1.5 * up, 0.3, { gain: 0.03, delay: 0.07 });
+  }
+  /** A big sale (the cash reached the next purchase, a golden log, a drone's parcel): two bells a fifth apart that ring on, over a low coin. */
+  bigSale() {
+    if (!this.ok('bigSale', 400)) return;
+    this.noise(0.05, { gain: 0.09, freq: 2600, q: 2 });
+    this.tone(NOTE.G5, 0.5, { gain: 0.13, delay: 0.02 }); this.tone(NOTE.C6, 0.55, { gain: 0.13, delay: 0.1 }); this.tone(NOTE.G6, 0.7, { gain: 0.1, delay: 0.18 }); this.tone(NOTE.C7, 0.8, { gain: 0.05, delay: 0.26 });
+    this.tone(196, 0.25, { type: 'triangle', gain: 0.1, slide: 0.8 });
+  }
+  /** A new player's first sale: the till, then a short run up that ends on a held bell. */
+  firstSale() {
+    this.noise(0.03, { gain: 0.08, freq: 3200, q: 2 });
+    [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6].forEach((f, i) => this.tone(f, 0.16, { type: 'triangle', gain: 0.15, delay: 0.04 + i * 0.07 }));
+    this.tone(NOTE.G6, 0.7, { gain: 0.12, delay: 0.42 }); this.tone(NOTE.C7, 0.8, { gain: 0.06, delay: 0.42 });
+  }
+  /** Something golden appeared or was picked up: a few high notes that glitter. */
+  sparkle() {
+    if (!this.ok('sparkle', 300)) return;
+    [NOTE.E6, NOTE.G6, NOTE.C7, NOTE.G6 * 2].forEach((f, i) => this.tone(f, 0.18, { gain: 0.07, delay: i * 0.06 }));
   }
   /** A footstep on the yard: a short, dull tap, a little different each time. */
   step() { if (this.ok('step', 120)) this.noise(0.05, { gain: 0.035, freq: 380 + Math.random() * 160, q: 1.2 }); }

@@ -63,8 +63,14 @@ export class Tutorial {
     }
   }
 
-  /** Play statistics (js/stats.js): step `n` of 4 is done, or 0 for a skipped tutorial. Only in the visit that began as a first one. */
-  tell(n) { if (stats.first && !this.replay) stats.note('tutorial', n); }
+  /**
+   * Play statistics (js/stats.js): step `n` of 4 is done, or 0 for a skipped tutorial, with the seconds since Start was
+   * pressed. Only in the visit that began as a first one.
+   */
+  tell(n) { if (stats.first && !this.replay) stats.note('tutorial', n, stats.since()); }
+
+  /** True while a new player has not sold anything yet: the step "Take the planks and sell them" of the first run (js/game/floor.js). */
+  get firstSale() { return this.active && !this.replay && this.step === SELL; }
 
   /** The last step as the money stands now, or null on the steps before it. */
   hire() {

@@ -8,7 +8,8 @@ import { AutoQuality } from './engine/quality.js';
 import { FramePace, PACE } from './engine/pace.js';
 import { FrameStats, DebugPanel, debugWanted } from './engine/perf.js';
 import { Input } from './input.js';
-import { rayToGround } from './ui-logic.js';
+import { rayToGround, awayAheadText } from './ui-logic.js';
+import { bigNumbers } from './format.js';
 import { Labels } from './labels.js';
 import { Fx } from './fx.js';
 import { Guide, Pulse } from './guide.js';
@@ -71,6 +72,8 @@ import { SavingMethods } from './game/saving.js';
 import { OverviewMethods } from './game/overview.js';
 import { StoreMethods } from './game/store.js';
 import { LooksMethods } from './game/looks.js';
+import { FloorMethods } from './game/floor.js';   // the floor's small moments: the golden log, the drone, a worker's bubble
+import { QuestMethods } from './game/quests.js';   // the chain of short quests on the objective card
 import { paintEmblem } from './gfx/emblem.js';
 
 class Game {
@@ -157,6 +160,8 @@ class Game {
     this.guide = new Guide(scene);
     this.pulse = new Pulse(scene);
     this.tutorial = new Tutorial(this);
+    this.initFloor();    // the golden log and the drone of this visit (js/game/floor.js)
+    this.initQuests();   // and its chain of short quests (js/game/quests.js)
 
     this.settings = new Settings();
     this.sfx = new Sfx(this.settings);
@@ -188,6 +193,9 @@ class Game {
     this.deepRest = false;   // a minute untouched: fewer pixels (js/game/loop.js, present)
     this.pace.touch(performance.now());
     this.settings.onChange(() => { this.pace.saver = this.settings.batterySaver; });
+    // Big sums as names or as powers of ten (js/format.js): when the switch moves, every figure that stands on the page is written again.
+    bigNumbers(this.settings.plainNumbers);
+    this.settings.onChange(() => { if (bigNumbers(this.settings.plainNumbers)) { this.hud.rewrite(); this.refreshPlots(); } });
     for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(type, () => this.pace.touch(performance.now()), { capture: true, passive: true });
     this.standby = new Standby(this);   // the dark screen over a game nobody has touched for minutes (js/standby.js); made here, before the page's own key handlers, so the key that wakes the game does nothing else
     this.debug = debugWanted() ? new DebugPanel(this) : null;
@@ -218,7 +226,8 @@ class Game {
     this.hud.onLogPick = tab => { if (this.company.founded) this.hq.open(tab); };   // a line of the log about the company opens its tab
     this.hud.onMotivation = () => this.openPark();   // the Motivation chip opens the Workers' Park card
     // A tap on the cash: what the company makes and spends; its Finance tab once the player may open it
-    this.hud.onCash = () => (this.company.founded ? { summary: this.company.summary(), finance: !this.company.tabLock('finance') } : {});
+    this.hud.onCash = () => ({ ...(this.company.founded ? { summary: this.company.summary(), finance: !this.company.tabLock('finance') } : {}),
+      away: this.tutorial.active ? '' : awayAheadText({ ...this.awayAhead(), allowance: this.company.awayAllowance() }) });
     this.hud.onFinance = () => { if (this.company.founded && !this.company.tabLock('finance')) this.hq.open('finance'); };
     // and so does a tap on the park in the world: where the tap's ray from the camera meets the ground (js/game/site.js, tapPark)
     const ray = new THREE.Vector3();
@@ -256,7 +265,7 @@ class Game {
 }
 
 // The Game is the sum of its parts: each file in js/game/ adds its methods, and `this` is the Game in all of them.
-mix(Game, LoopMethods, CameraMethods, OverviewMethods, GraphicsMethods, MovementMethods, FeedbackMethods, CompanyChoresMethods, SiteMethods, SpaceportMethods, ObjectiveMethods, SavingMethods, WorldMethods, LooksMethods, StoreMethods);
+mix(Game, LoopMethods, CameraMethods, OverviewMethods, GraphicsMethods, MovementMethods, FeedbackMethods, CompanyChoresMethods, SiteMethods, SpaceportMethods, ObjectiveMethods, SavingMethods, WorldMethods, FloorMethods, QuestMethods, LooksMethods, StoreMethods);
 
 // Find out who is playing before the game loads their save. Without a server this resolves at once as a guest.
 // In the app: the game's files have all loaded, which is the first thing a new set fetched from the site has to prove.

@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { loading } from './loading.js';
 import { Journal, ago, rateText, cashFacts, awayFacts, SHORTCUTS, logTarget } from './ui-logic.js';
 import { GRAPHICS, GRAPHICS_LABEL } from './settings-logic.js';
+import { nextPlaceText } from './sim/goals.js';
 
 // The icon of a card, by the small heading above its title, when the card does not name one itself.
 const KICKER_ICON = { Unlocked: 'upgrade', 'New area': 'expansion', New: 'hq', Milestone: 'award', Promoted: 'star', Contract: 'contracts',
@@ -49,7 +50,7 @@ export class Hud {
     $('obj-show').addEventListener('click', () => this.onShowWay?.());
     $('area-chip').addEventListener('click', () => this.onYardChip?.());
     $('log-btn').addEventListener('click', () => this.showLog());
-    this.onCash = null;   // () => { summary, finance }: what the company makes, and whether its Finance tab is open to the player
+    this.onCash = null;   // () => { summary, finance, away }: what the company makes, whether its Finance tab is open to the player, and what an absence from now would pay, in words
     this.onFinance = null;
     this.cashEl.addEventListener('click', () => this.showCash());
     $('money-finance').addEventListener('click', () => { this.closeSheet($('money')); this.onFinance?.(); });
@@ -94,10 +95,12 @@ export class Hud {
    * The cash answers a coin that lands on it. Many coins land in a row when workers sell: a bump that is still
    * running is not started again (no jitter), and no layout is forced to restart it (the Web Animations API).
    */
-  bumpCash() {
+  bumpCash(big = false) {
     const e = this.cashEl, root = document.documentElement;
     if (root.classList.contains('calm')) return;
     if (typeof e.animate !== 'function') { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); return; }
+    // A big sale (js/game/floor.js) jumps higher and longer, and takes over from a small bump that is still running.
+    if (big) { this.bumpAnim?.cancel(); this.bumpAnim = e.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.32)', offset: 0.35 }, { transform: 'scale(0.96)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' }); return; }
     if (this.bumpAnim?.playState === 'running') return;   // still bouncing: the next coin rides on it
     this.bumpAnim = e.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   }
@@ -161,14 +164,29 @@ export class Hud {
     b.setAttribute('aria-label', `Workers' motivation ${v.level} of 100, ${v.stateName}. Open the Workers' Park`);
   }
 
+  /** Every figure on the page is written again at its next refresh: the way numbers are written has changed (js/format.js, bigNumbers). */
+  rewrite() {
+    this.objKey = this.rateKey = this.areaKey = this.motivationKey = '';
+    this.renderCash();
+  }
+
   // --- area chip ----------------------------------------------------------
-  setArea(name, index, total) {
-    const key = name + index + '/' + total;
+  /**
+   * The yard the player is in, and how much of the world is open: the number, a thin bar under the name, and a mark on
+   * the bar where the next place begins.
+   * @param w  what worldProgress returns (js/sim/goals.js)
+   */
+  setArea(name, w) {
+    const next = nextPlaceText(w.next), key = [name, w.open, w.total, next].join('|');
     if (key === this.areaKey) return;
     this.areaKey = key;
     $('area-name').textContent = name;
-    $('area-count').textContent = index + '/' + total;
-    $('area-chip').setAttribute('aria-label', `${name}, yard ${index} of ${total}. Go to a yard`);
+    $('area-count').textContent = w.open + '/' + w.total;
+    $('area-fill').style.transform = `scaleX(${Math.round(w.share * 1000) / 1000})`;
+    const mark = $('area-mark');
+    mark.hidden = !w.next;
+    if (w.next) mark.style.left = Math.round(w.next.at * 1000) / 10 + '%';
+    $('area-chip').setAttribute('aria-label', `${name}. ${w.open} of ${w.total} yards open${next ? '. ' + next : ''}. Go to a yard`);
   }
 
   // --- save status ----------------------------------------------------------
@@ -199,7 +217,8 @@ export class Hud {
   // --- objective card -----------------------------------------------------
   /** @param o {{ symbol, text, step?, sub?, progress?, tutorial? }}  symbol: the name of an icon in js/icons.js */
   setObjective(o) {
-    const key = [o.symbol, o.text, o.step, o.sub, o.progress == null ? '' : o.progress.toFixed(3), o.tutorial].join('|');
+    const q = o.quest || null;
+    const key = [o.symbol, o.text, o.step, o.sub, o.progress == null ? '' : o.progress.toFixed(3), o.tutorial, q ? [q.text, q.count, q.reward, q.finished].join('~') : ''].join('|');
     if (key === this.objKey) return;
     this.objKey = key;
     $('obj-icon').replaceChildren(icon(o.symbol || 'goals'));
@@ -212,6 +231,14 @@ export class Hud {
     if (o.progress != null) {
       $('obj-fill').style.transform = `scaleX(${Math.round(Math.max(0, Math.min(1, o.progress)) * 200) / 200})`;   // a transform: the card is not laid out again
       $('obj-sub').textContent = o.sub || '';
+    }
+    // the quest of the floor's chain: what it asks, how far it is, and what it pays
+    const line = $('quest');
+    line.hidden = !q;
+    if (q) {
+      line.classList.toggle('done', !!q.finished);
+      $('quest-text').textContent = q.text; $('quest-count').textContent = q.count; $('quest-reward').textContent = q.reward;
+      $('quest-fill').style.transform = `scaleX(${Math.round(Math.max(0, Math.min(1, q.share)) * 100) / 100})`;
     }
   }
 
@@ -309,6 +336,7 @@ export class Hud {
     bindToggle('btn-text', 'largeText', 'Larger text');
     bindToggle('btn-saver', 'batterySaver', 'Battery saver');   // fewer pictures a second: js/engine/pace.js
     bindToggle('btn-standby', 'standby', 'Standby screen');   // the dark screen after minutes with no touch: js/standby.js
+    bindToggle('btn-numbers', 'plainNumbers', 'Numbers as powers of ten');   // "1.5e45" for "1.5QaDc": js/format.js, bigNumbers
     bindToggle('btn-stats', 'stats', 'Play statistics');   // nameless counts for the owner: js/stats.js reads the switch
     const motion = $('btn-motion');
     renders.push(() => {
@@ -363,8 +391,9 @@ export class Hud {
    * @param yards  what ui-logic's yardRows returns: every yard in order. An open one is a button to go there;
    *   one that is not open says what it makes and what opens it, and is not a button.
    * @param onPick  called with the id of the chosen yard, after the sheet has closed
+   * @param next  the place that comes next, as worldProgress has it (js/sim/goals.js), or null
    */
-  showYards(yards, onPick) {
+  showYards(yards, onPick, next = null) {
     const sheet = $('yards'), list = $('yards-list');
     const num = y => { const n = el('span', 'r-num', String(y.index)); n.style.setProperty('--ground', '#' + (y.ground ?? 0x8a9099).toString(16).padStart(6, '0')); return n; };
     const rows = yards.map(y => {
@@ -394,7 +423,7 @@ export class Hud {
       return row;
     });
     const open = yards.filter(y => y.open).length;
-    $('yards-note').textContent = open < yards.length ? `${open} of ${yards.length} yards ${open === 1 ? 'is' : 'are'} open. Tap an open yard to go there.` : 'Every yard is open. Tap one to go there.';
+    $('yards-note').textContent = open < yards.length ? `${open} of ${yards.length} yards ${open === 1 ? 'is' : 'are'} open. ${next ? nextPlaceText(next) + '. ' : ''}Tap an open yard to go there.` : 'Every yard is open. Tap one to go there.';
     list.replaceChildren(...rows);
     const here = list.querySelector('.here');
     this.openSheet(sheet, here);
@@ -455,6 +484,7 @@ export class Hud {
     $('money-costs').replaceChildren(...f.costs.map(row));
     $('money-costs').hidden = $('money-costs-title').hidden = !f.costs.length;
     $('money-note').textContent = f.note;
+    $('money-away').textContent = got.away || ''; $('money-away').hidden = $('money-away-title').hidden = !got.away;   // what waits for a player who leaves now
     $('money-finance').hidden = !got.finance;
     this.openSheet($('money'));
   }
@@ -480,15 +510,39 @@ export class Hud {
   showOffline(o, onCollect) {
     const sheet = $('offline'), btn = $('off-collect'), facts = awayFacts(o);
     $('off-amount').textContent = '$' + fmt(o.earned);
+    this.countUp(o.earned);
     $('off-away').textContent = facts.away;
     $('off-time').textContent = facts.paid;
     $('off-share').textContent = facts.rate;
     $('off-left').textContent = facts.left;
     $('off-ships').textContent = facts.ships; $('off-ships').hidden = !facts.ships;   // a ship of the Port that came home meanwhile
     $('off-space').textContent = facts.space; $('off-space').hidden = !facts.space;   // the pad's parts, given for the time away
+    for (const k of ['day', 'mood', 'next']) { $('off-' + k).textContent = facts[k]; $('off-' + k).hidden = !facts[k]; }   // a new day, the workers' motivation, and what the next absence would pay
     sheet.hidden = false;
     btn.focus({ preventScroll: true });
-    btn.onclick = () => { sheet.hidden = true; btn.onclick = null; onCollect(); };
+    btn.onclick = () => { sheet.hidden = true; btn.onclick = null; this.countUp(0); onCollect(); };
+  }
+  /**
+   * The welcome-back sum counts up to what was earned, in a little over a second. The sum itself stands in #off-amount
+   * from the start, for a screen reader and for anything that reads the sheet; the running number is a picture beside
+   * it that takes its place while it runs. Nothing runs under less motion, or for a sum too small to count.
+   * @param sum  dollars to count up to; 0 stops a count that runs
+   */
+  countUp(sum) {
+    const real = $('off-amount'), run = $('off-count');
+    if (this.counting) cancelAnimationFrame(this.counting);
+    this.counting = 0;
+    const end = () => { run.hidden = true; real.classList.remove('counting'); };
+    if (!(sum >= 10) || document.documentElement.classList.contains('calm') || typeof requestAnimationFrame !== 'function') return end();
+    const t0 = performance.now(), LONG = 1300;
+    const frame = t => {
+      const k = Math.min(1, (t - t0) / LONG), eased = 1 - Math.pow(1 - k, 3);
+      run.textContent = '$' + fmt(Math.floor(sum * eased));
+      if (k >= 1) return end();
+      this.counting = requestAnimationFrame(frame);
+    };
+    run.textContent = '$0'; run.hidden = false; real.classList.add('counting');
+    this.counting = requestAnimationFrame(frame);
   }
 
   /** The game is ready: the loading screen leaves, or turns into the start screen on a first visit. */

@@ -4,6 +4,8 @@ import { ITEMS, reachOf } from '../data/areas.js';
 import { chooseJob, busiestMachine, playerDest } from '../sim/jobs.js';
 import { plotProgress, cardPlot, purchaseName } from '../ui-logic.js';
 import { EFFECT_ICON } from '../icons.js';
+import { worldProgress } from '../sim/goals.js';
+import { LOCATIONS } from '../data/company.js';
 
 /** The objective of the Game. */
 export class ObjectiveMethods {
@@ -86,8 +88,17 @@ export class ObjectiveMethods {
     });
     if (plot) {
       const u = plot.upgrade;   // how far the money for this yard's next purchase is, as a bar and in words
-      Object.assign(card, plotProgress({ label: purchaseName(u.label).short, cash: this.econ.cash, remaining: this.econ.remaining(u.id), cost: u.cost }));
+      // what the company keeps a second is read again every two seconds or so, as the top bar's own number is
+      if (!(this.keepsIn-- > 0)) { this.keepsIn = 12; this.keeps = this.company.summary().profit; }
+      Object.assign(card, plotProgress({ label: purchaseName(u.label).short, cash: this.econ.cash, remaining: this.econ.remaining(u.id), cost: u.cost, rate: this.keeps }));
     }
+    card.quest = this.questCard?.() || null;   // the quest of the floor's chain, in a line of its own under the rest (js/game/quests.js)
     this.hud.setObjective(card);
+  }
+
+  /** How much of the world is open and the place that comes next, for the yard chip and the yard list (worldProgress, js/sim/goals.js). */
+  worldGoal() {
+    const name = a => a.cfg.district || LOCATIONS.find(l => l.id === a.cfg.location)?.name || '';
+    return worldProgress(this.areas.map(a => ({ open: a.open, place: name(a) })));   // the yard list reckons the same from the game's data (js/yard-ui.js, openYards)
   }
 }

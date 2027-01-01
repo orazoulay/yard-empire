@@ -6,6 +6,7 @@ import { SITE } from '../data/builds.js';
 import { TUNING } from '../data/tuning.js';
 import { groundAt } from '../sim/site.js';
 import { timedFactor, calmStep } from '../sim/store.js';
+import { stats } from '../stats.js';
 
 /** Seconds between frames, read once a frame (THREE.Clock is deprecated since r183; this is all the game used of it). */
 export class FrameClock {
@@ -44,9 +45,10 @@ export class LoopMethods {
   get unseen() { return !!this.hqCovers || !!this.standby?.on; }
 
   interact(ch, dt) {
+    const reach = ch === this.player ? this.company.mods.reach || 1 : 1;   // the player's Long reach (research): a pad is reached from a little further away
     for (const a of this.areas) {
       if (!a.open) continue;
-      for (const s of a.stations) for (const z of s.zones) if (z.contains(ch.pos)) { s.interact(ch, dt, this, z); break; }
+      for (const s of a.stations) for (const z of s.zones) if (z.contains(ch.pos, reach)) { s.interact(ch, dt, this, z); break; }
       if (a.plot && a.plot.contains(ch.pos)) a.plot.interact(ch, dt, this);
     }
   }
@@ -93,6 +95,8 @@ export class LoopMethods {
     const frozen = this.paused || !!this.reveal || this.hqOpen;
     const v = frozen ? { x: 0, z: 0, len: 0 } : this.input.vector;
     const p = this.player;
+    p.speed = TUNING.playerSpeed * (this.company.mods.playerSpeed || 1);   // Work boots (research) make the player's own walk a little faster
+    if (v.len > 0) stats.step('move');   // play statistics: a new player's first push of the stick, noted once (js/stats.js)
     p.move(v.x, v.z, v.len, dt, (a, b) => this.clampPlayer(a, b));
     this.playerArea = this.areaAt(p.pos) || this.playerArea;
     this.pet.update(dt, p, this.credits.owns('dog'));
@@ -124,6 +128,8 @@ export class LoopMethods {
         if (a.runner) { a.runner.speed = workerSpeed; a.runner.update(dt, this); }   // and its Runner, in the yard the player stands in
         for (const s of a.stations) s.update(dt, this);
       }
+      this.floorStep(dt);   // the golden log and the drone (js/game/floor.js)
+      this.questStep(dt);   // the chain of short quests (js/game/quests.js)
       this.meter.tick(dt);
       this.carried.add(timedFactor(this.company.mods) * dt); this.carried.tick(dt);   // fed and ticked like the income meter, so it follows the price boosts' share of what it measured
       calmStep(this.calmRate, this.company.mods, this.meter.rate, this.carried.rate, dt);   // the rate without boosts, frozen while a rush is in the meter's memory
@@ -163,6 +169,7 @@ export class LoopMethods {
     this.sky.update(dt, this.camFocus, this.zoom.value); this.sfx.rain(this.sky.rain);
     this.life.update(dt, this.paused);
     this.parkFrame(dt);   // the picture of an activity at the Workers' Park, while one shows
+    this.floorFrame(dt);  // the golden log, the drone and the workers' bubbles (js/game/floor.js)
     this.padFrame(dt);    // and a launch at the spaceport, while one is counted down or climbs
 
     // yard interface: the carry bubble, the labels in the yard, the income and save status, being shown the way
@@ -170,7 +177,7 @@ export class LoopMethods {
 
     const obj = this.objective();
     this.tutorial.update(obj);
-    const target = this.tutorial.active ? this.tutorial.zone(obj) : obj?.zone;
+    const target = this.tutorial.active ? this.tutorial.zone(obj) : this.goldZone() || obj?.zone;   // a golden log in hand is shown the way to the machine
     const aim = this.guideAim(target, p.pos);
     this.guide.update(dt, aim ? this.route(p.pos, this.waypoint(p.pos, aim)) : null);
     this.pulse.update(dt, this.tutorial.active ? target : null);
@@ -178,8 +185,7 @@ export class LoopMethods {
     if (this.objTimer <= 0) {
       this.objTimer = 0.15;
       this.updateObjectiveCard(obj);
-      const i = this.areas.indexOf(this.playerArea);
-      this.hud.setArea(this.onSite ? (p.pos.z > SITE.park.minZ ? "Workers' Park" : 'Building site') : this.playerArea.cfg.name, i + 1, this.areas.length);
+      this.hud.setArea(this.onSite ? (p.pos.z > SITE.park.minZ ? "Workers' Park" : 'Building site') : this.playerArea.cfg.name, this.worldGoal());
     }
 
     this.moveCamera(dt, p);

@@ -52,6 +52,18 @@ export function offlineEarnings({ rate, lastSeen, now, costs = 0, share = OFFLIN
   return { earned: Math.floor(net * seconds * share), seconds: Math.floor(seconds), capped: away > cap };
 }
 
+/**
+ * What an absence that starts now would pay, said before the player leaves (the money sheet) and on the welcome-back
+ * sheet for the next time: the same arithmetic as offlineEarnings, over all that is left of today's allowance.
+ * @param {{ rate: number, costs?: number, share?: number, cap?: number }} o  as offlineEarnings takes them; cap: seconds of today's allowance still unused
+ * @returns {{ seconds: number, sum: number }}  seconds: how long the pay would run; sum: what it comes to, 0 when nothing would be paid
+ */
+export function awayAhead({ rate, costs = 0, share = OFFLINE_EFFICIENCY, cap = OFFLINE_CAP_SECONDS }) {
+  const seconds = Math.max(0, Math.floor(Number(cap) || 0));
+  if (seconds < OFFLINE_MIN_SECONDS) return { seconds, sum: 0 };
+  return { seconds, sum: offlineEarnings({ rate, costs, share, cap: seconds, lastSeen: 1, now: 1 + seconds * 1000 }).earned };
+}
+
 /** A share of the workers' pace as a percentage: 0.5%, 0.75%, 0.88%, 60%. Two decimals at most, so that a share under one percent still shows what an Accountant adds. */
 export function shareText(share) {
   return +(share * 100 + 1e-9).toFixed(2) + '%';   // the small push keeps 0.875 from being written 0.87 where the product fell a hair short

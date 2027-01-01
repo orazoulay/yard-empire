@@ -5,6 +5,7 @@
 import { AREAS, ITEMS, RECIPES } from './data/areas.js';
 import { LOCATIONS } from './data/company.js';
 import { loading } from './loading.js';
+import { worldProgress } from './sim/goals.js';
 import { carryText, plotNote, yardRows, machineCounts, shortcutFor, saveStatus } from './ui-logic.js';
 
 const LABEL_EVERY = 0.25;   // seconds between label updates: four times a second reads as live and costs nothing
@@ -212,7 +213,9 @@ export class YardUi {
     const place = id => LOCATIONS.find(l => l.id === id)?.name || '';
     // every yard of the game: the open ones to go to, the others with what they make and what opens them
     const yards = yardRows({ areas: AREAS, econ: g.econ, here: g.playerArea.id, place, items: ITEMS, recipes: RECIPES });
-    this.hud.showYards(yards, id => { if (g.travel(id)) g.sfx.click(); });
+    // the place that comes next, as the chip's bar marks it (js/sim/goals.js): the next district of a later world, the next location of the first
+    const next = worldProgress(AREAS.map(a => ({ open: g.econ.areaOpen(a.id), place: a.district || place(a.location) }))).next;
+    this.hud.showYards(yards, id => { if (g.travel(id)) g.sfx.click(); }, next);
   }
 
   // --- comfort ----------------------------------------------------------------------------------------

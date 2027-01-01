@@ -4,6 +4,7 @@ import { fmt, money } from './format.js';
 import { shareText } from './sim/offline.js';
 import { FINANCE } from './data/company.js';
 import { materialsOf } from './data/materials.js';
+import { waitFor, waitText } from './sim/goals.js';
 
 export const cap = text => (text ? text[0].toUpperCase() + text.slice(1) : '');
 
@@ -68,10 +69,16 @@ export function awayText(seconds) {
  *   left and allowance: seconds of today's allowance still unused, and its full length;
  *   space: how many rocket parts the spaceport was given (Company.spaceAway)
  *   ships: { ships, cash } of the Port's ships that came home in that time (Company.shipsAway): already paid
+ *   newDay: the day changed while the player was away; mood: { was, now }, the workers' motivation before and after, or null without a park;
+ *   next: { seconds, sum } of awayAhead (js/sim/offline.js), what the next absence would pay, or null
  */
-export function awayFacts({ away, seconds, capped, share, afterCosts, left, allowance, times = 1, accountant = false, ships = null, space = 0 }) {
+export function awayFacts({ away, seconds, capped, share, afterCosts, left, allowance, times = 1, accountant = false, ships = null, space = 0, newDay = false, mood = null, next = null }) {
   const home = ships?.ships > 0 ? ships.ships : 0;
   return {
+    // what else happened meanwhile: a new day began (the daily goals and the allowance are new), and the workers' motivation wore with their work
+    day: newDay ? 'A new day began: your daily goals are new.' : '',
+    mood: mood && mood.now < mood.was ? `Your workers' motivation went from ${mood.was} to ${mood.now} as they worked.` : '',
+    next: next ? awayAheadText({ ...next, allowance, again: true }) : '',
     space: space > 0 ? `The spaceport got ${fmt(space)} rocket parts.` : '',
     ships: home ? `${home === 1 ? 'A ship' : home + ' ships'} came home while you were away: +$${fmt(ships.cash)}, already in your cash` : '',
     away: awayText(Math.max(away, seconds)),
@@ -80,6 +87,20 @@ export function awayFacts({ away, seconds, capped, share, afterCosts, left, allo
       + (times > 1 ? `, times ${times} with your Double welcome-back` : ''),
     left: left >= 60 ? `${awayText(left)} of ${awayText(allowance)}` : `Nothing: the ${awayText(allowance)} are used up`,
   };
+}
+
+/**
+ * What waits for a player who leaves now, in a sentence: said before they go (the money sheet) and, as "next time", on the
+ * welcome-back sheet. Nothing is promised that the rules do not pay: the sum is what the share of the workers' income
+ * comes to over what is left of today's allowance.
+ * @param {{ seconds: number, sum: number, allowance: number, again?: boolean }} o  seconds and sum as awayAhead gives them
+ *   (js/sim/offline.js); allowance: the full length of a day's allowance; again: worded for the welcome-back sheet
+ */
+export function awayAheadText({ seconds, sum, allowance, again = false }) {
+  if (seconds < 60) return again ? '' : `Today's ${awayText(allowance)} of pay for time away are used up. They are full again tomorrow.`;   // the sheet's own "Left today" says it already
+  if (!(sum >= 1)) return again ? '' : 'Nothing is paid for time away yet: it is a share of what your workers earn.';
+  const rest = seconds < allowance ? `, the rest of today's ${awayText(allowance)}` : '';
+  return `${again ? 'Next time: come' : 'Come'} back in ${awayText(seconds)}${rest}, and about $${fmt(sum)} will be waiting for you.`;
 }
 
 // --- the cash pill -----------------------------------------------------------------------------------
@@ -136,11 +157,14 @@ export function plotNote({ cash, remaining, cost = remaining, standing = false, 
 /**
  * The line of the objective card about the plot of the yard the player is in: its name and, in words, how
  * far the money is. The card's bar shows the same thing: what is paid and what is in hand, over the price.
+ * @param o  rate: dollars a second the company keeps now; with it the line also says how long the rest takes
  * @returns {{ sub: string, progress: number }}
  */
-export function plotProgress({ label, cash, remaining, cost }) {
+export function plotProgress({ label, cash, remaining, cost, rate = 0 }) {
   const have = (cost - remaining) + Math.min(Math.max(0, cash), remaining);
-  const sub = cash >= remaining ? `${label} · ready to buy` : `${label} · $${fmt(Math.ceil(remaining - cash))} more needed`;
+  // with an income, the missing sum is also said as a wait: "about 3 min" (waitFor, js/sim/goals.js: nothing when there is nothing honest to say)
+  const wait = waitText(waitFor(remaining - cash, rate));
+  const sub = cash >= remaining ? `${label} · ready to buy` : `${label} · $${fmt(Math.ceil(remaining - cash))} more needed${wait ? ', ' + wait : ''}`;
   return { sub, progress: cost > 0 ? have / cost : 0 };
 }
 /**
@@ -263,6 +287,11 @@ export const FEEL = {
  * a long buzz and the camera pushing in.
  */
 export const MOMENTS = {
+  firstSale: { size: 'medium', sound: 'firstSale' },   // a new player's first goods sold (js/game/floor.js)
+  bigSale: { size: 'small', sound: 'bigSale' },        // the sale that brings the cash up to the price of the next purchase
+  golden: { size: 'medium', sound: 'bigSale' },        // a golden log handed to the machine: ten batches paid at once
+  parcel: { size: 'small', sound: 'bigSale' },         // a drone's parcel caught
+  quest: { size: 'small', sound: 'collect' },          // a quest of the floor's chain is done and paid (js/game/quests.js)
   upgrade: { size: 'medium' },                         // a purchase in a yard
   gate: { size: 'big', sound: 'gate' },                // a new yard
   everything: { size: 'big' },                         // every yard on the map built

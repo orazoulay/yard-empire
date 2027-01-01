@@ -4,7 +4,7 @@
 // This file is the screen itself: opening and closing, the tab strip, feedback lines, scrolling and the redraw.
 // Each tab, and the pieces they share, live in js/hq/ and are added to the class at the bottom.
 import { fmt } from './format.js';
-import { TABS, RANKS } from './data/company.js';
+import { TABS, TAB_GROUPS, railOrder, RANKS } from './data/company.js';
 import { Series } from './sim/series.js';
 import { icon } from './icons.js';
 import { exactMoney, cleanPrefs, startTab, railKey, Line } from './sim/hqview.js';
@@ -186,7 +186,7 @@ export class Headquarters {
     if (at && (at.isContentEditable || at.matches('input, textarea, select'))) return;
     const arrow = e.key === 'ArrowUp' || e.key === 'ArrowDown';
     if (arrow && matchMedia('(max-width: 759px)').matches) return;   // a phone has no rail to walk
-    const next = railKey(e.key, TABS.map(t => t.id), this.tab);
+    const next = railKey(e.key, arrow ? railOrder() : TABS.map(t => t.id), this.tab);   // the arrows walk the rail as it is drawn, group after group; the digits open the first ten of TABS, as ever
     if (!next) return;
     e.preventDefault();
     if (next !== this.tab || this.more) this.go(next);
@@ -260,8 +260,10 @@ export class Headquarters {
         h('span', { class: 'hq-tab-icon' }, icon(locked ? 'lock' : t.id)),
         h('span', { text: t.name }), badge(t) && h('span', { class: 'dot' }));
     };
-    const rest = TABS.filter(t => !PRIMARY.includes(t.id));
-    const buttons = (compact ? TABS.filter(t => PRIMARY.includes(t.id)) : TABS).map(tab);
+    const rest = TABS.filter(t => !PRIMARY.includes(t.id)), byId = id => TABS.find(t => t.id === id);
+    // The rail shows the sixteen tabs in their five groups, each under its name (TAB_GROUPS); the phone's bar keeps its four.
+    const caption = g => h('div', { class: 'hq-tab-group', 'data-key': 'group-' + g.id, 'aria-hidden': 'true', text: g.name });
+    const buttons = compact ? TABS.filter(t => PRIMARY.includes(t.id)).map(tab) : TAB_GROUPS.flatMap(g => [caption(g), ...g.tabs.map(id => tab(byId(id)))]);
     if (compact) {
       const on = this.more || rest.some(t => t.id === this.tab);
       buttons.push(h('button', { class: 'hq-tab' + (on ? ' on' : ''), 'data-key': 'tab-more', 'aria-expanded': this.more ? 'true' : 'false',
@@ -274,11 +276,15 @@ export class Headquarters {
     patch(this.tabs, buttons);
     const lock = c.tabLock(this.tab), def = TABS.find(t => t.id === this.tab);
     const content = this.more
-      ? [section('More', h('div', { class: 'hq-menu' }, ...rest.map(t => {
-        const why = c.tabLock(t.id);
-        return h('button', { class: 'hq-menu-row' + (why ? ' locked' : ''), 'data-key': 'menu-' + t.id, onclick: () => this.go(t.id) },
-          icon(why ? 'lock' : t.id), h('span', { class: 'hq-menu-text' }, h('b', { text: t.name }), why && h('span', { class: 'hq-sub', text: why })),
-          badge(t) && h('span', { class: 'dot' }));
+      // the same five groups, each with the tabs that are not in the bar
+      ? [section('More', h('div', { class: 'hq-menu' }, ...TAB_GROUPS.flatMap(g => {
+        const rows = g.tabs.filter(id => !PRIMARY.includes(id)).map(byId).map(t => {
+          const why = c.tabLock(t.id);
+          return h('button', { class: 'hq-menu-row' + (why ? ' locked' : ''), 'data-key': 'menu-' + t.id, onclick: () => this.go(t.id) },
+            icon(why ? 'lock' : t.id), h('span', { class: 'hq-menu-text' }, h('b', { text: t.name }), why && h('span', { class: 'hq-sub', text: why })),
+            badge(t) && h('span', { class: 'dot' }));
+        });
+        return rows.length ? [h('div', { class: 'hq-menu-group', 'data-key': 'menu-group-' + g.id, text: g.name }), ...rows] : [];
       })))]
       : lock ? [h('div', { class: 'hq-locked' }, h('div', { class: 'hq-locked-icon' }, icon('lock')), h('h3', { text: def.name + ' is locked' }), note(lock))]
         : this.content(this.tab);

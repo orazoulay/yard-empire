@@ -126,6 +126,12 @@ button { font-family: inherit; }
 #area-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #area-count { flex: none; }
 #area-chip::after { content: ""; flex: none; margin: 4px 0 0 1px; border: 4px solid transparent; border-top-color: var(--muted); }   /* it opens a list */
+/* The world's progress: a thin bar along the chip's foot, filled by the yards that are open, with a mark where the next place begins. */
+.area-bar { position: absolute; left: 9px; right: 9px; bottom: 2px; height: 3px; border-radius: 2px; background: rgba(0, 0, 0, .16); pointer-events: none; }
+.area-bar > i { position: absolute; inset: 0; border-radius: 2px; background: var(--green); transform-origin: left center; transform: scaleX(0); transition: transform .4s; }
+.area-bar > b { position: absolute; top: -1px; width: 3px; height: 5px; margin-left: -1px; border-radius: 1px; background: var(--yellow); box-shadow: 0 0 0 1px var(--ink); }
+.area-bar > b[hidden] { display: none; }
+html.calm .area-bar > i { transition: none; }
 /* The money is the number an idle game is watched for: the biggest text in the bar. */
 /* When the row is too narrow for it, the pill gives up the bill's picture before a digit: the picture is the last in
    its line (drawn on the left: the line runs from the right), so it is what wraps away, onto a line the pill does not show. */
@@ -234,6 +240,16 @@ button#cash:active { transform: scale(.97); }
 .bar .fill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--green); transition: width .25s; }
 #obj-fill { width: 100%; border-radius: 0; transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }   /* grows without a layout */
 .o-sub { font-size: .75rem; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the quest of the floor's chain, in a line of its own at the card's foot: what it asks, how far it is, what it pays */
+.o-quest { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--glass-border); font-size: .75rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.o-quest[hidden] { display: none; }
+.o-quest .q-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o-quest .q-count { flex: none; color: var(--muted); font-weight: 500; }
+.o-quest .bar { flex: 1 1 28px; min-width: 24px; }
+#quest-fill { width: 100%; border-radius: 0; background: var(--yellow); transform: scaleX(0); transform-origin: left; transition: transform .2s ease-out; }
+.o-quest .q-reward { flex: none; padding: 0 7px; border-radius: 99px; background: var(--yellow); color: var(--ink); }
+.o-quest.done .q-text { color: var(--green); }
+html.calm #quest-fill { transition: none; }
 #skip-tutorial { display: none; margin-right: 6px; }
 #objective.tutorial { border-color: var(--ink); }
 #objective.tutorial #skip-tutorial { display: block; }
@@ -376,6 +392,25 @@ html.calm .label.plot .ring { transition: none; transform: none; }
 .label.plot .note[hidden] { display: none; }
 .label.plot.gate .ring .fg { stroke: var(--yellow); }
 .label.plot.gate .name { color: var(--yellow); }
+/* The gate one purchase before its turn (GateAhead, js/stations.js): a small label over the gate with the yard it opens and its price, which glows. */
+.label.gate-ahead { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.label.gate-ahead .name {
+  font-size: clamp(.75rem, 3.2vw, .9375rem); color: var(--yellow);
+  text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9), 0 0 6px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
+}
+.label.gate-ahead .cost {
+  position: relative; font-size: clamp(.75rem, 3.2vw, .9375rem); padding: 1px 10px; border-radius: 99px; text-shadow: none;
+  background: var(--yellow); color: var(--ink); border: 1.5px solid var(--ink); font-variant-numeric: tabular-nums;
+}
+.label.gate-ahead .cost::before {
+  content: ""; position: absolute; inset: -7px -9px; z-index: -1; border-radius: 99px;
+  background: radial-gradient(closest-side, rgba(255, 210, 63, .9), rgba(255, 210, 63, 0));
+  animation: gate-ahead 2.6s ease-in-out infinite;
+}
+.label.gate-ahead.locked .cost { background: var(--glass); color: var(--muted); border-color: var(--glass-border); }
+.label.gate-ahead.locked .cost::before { content: none; }
+@keyframes gate-ahead { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+html.calm .label.gate-ahead .cost::before { animation: none; opacity: .7; }
 /* A gate that needs a rank takes no money yet: its tag reads what it needs, in the muted colour of a locked yard's name. */
 .label.plot.locked .cost { color: var(--muted); }
 /* A plot's name and note stand on any ground (light cobbles, sand, snow): a dark outline under the letters. */
@@ -395,6 +430,10 @@ html.calm .label.plot .ring { transition: none; transform: none; }
 .label.bubble .b-bar { grid-column: 1 / -1; display: block; height: 3px; border-radius: 2px; background: rgba(16, 21, 28, .16); overflow: hidden; }
 .label.bubble .b-bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: #10151c; transition: width .15s; }
 /* Full hands are good news ("go and drop them"), not an error: gold, the accent, with dark text, never the red of a loss. */
+/* the floor's small moments (js/game/floor.js): the name over a golden log or the drone, and what a worker is short of */
+.label.gift { padding: 3px 9px; border-radius: 999px; background: rgba(255, 201, 60, .95); color: #2a1f05; font-size: .8125rem; font-weight: 700; text-shadow: none; box-shadow: 0 3px 8px rgba(0, 0, 0, .28); }
+.label.need { padding: 2px 7px 3px; border-radius: 10px; background: #fff; color: #10151c; font-size: .875rem; font-weight: 700; text-shadow: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.label.need::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #fff; }
 .label.bubble.max { background: var(--yellow); color: #2a1f05; }
 .label.bubble.max::after { border-top-color: var(--yellow); }
 .label.bubble.max .b-count { color: #2a1f05; }
@@ -698,6 +737,10 @@ html.calm .icon-btn, html.calm .sheet-btn, html.calm #area-chip, html.calm .o-ic
   font-variant-numeric: tabular-nums;
 }
 .off-amount .bill { width: 44px; height: 28px; }
+/* while the sum counts up (Hud.countUp), the running number stands in the place of the sum, which stays in the page for whoever reads it */
+.off-amount #off-amount.counting { position: absolute; opacity: 0; pointer-events: none; }
+.off-amount #off-count[hidden] { display: none; }
+.off-text.off-next { margin-top: 2px; color: var(--text); }
 /* the terms of the pay: how long away, how much of it was paid and at what share, what is left of today */
 .off-facts {
   margin: 0 0 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 7px; text-align: left;
@@ -839,6 +882,11 @@ svg.icon { display: block; flex: none; width: 1em; height: 1em; fill: none; stro
 .hq-tabs.rail { flex-direction: column; gap: 2px; width: 184px; padding: 10px 8px; overflow-y: auto; border-right: 1px solid var(--p-line); }
 .hq-tabs.rail .hq-tab { gap: 10px; height: 38px; padding: 0 10px; border-radius: 8px; font-size: var(--t-md); text-align: left; }
 .hq-tabs.rail .hq-tab:hover { background: var(--p-surface); }
+/* the name of a group of tabs (TAB_GROUPS, js/data/company.js): in the rail, and in the phone's More list */
+.hq-tab-group, .hq-menu-group { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--p-ink3); }
+.hq-tab-group { padding: 10px 10px 3px; }
+.hq-tab-group:first-child { padding-top: 2px; }
+.hq-menu-group { padding: 14px 16px 2px; }   /* inside the list's card: clear of its round corner */
 .hq-tabs.rail .hq-tab.on { background: var(--p-raised); }
 .hq-tabs.rail .hq-tab-icon { font-size: 17px; }
 .hq-tabs.rail .hq-tab .dot { margin-left: auto; }

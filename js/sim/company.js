@@ -348,7 +348,7 @@ export class Company {
   level(id) { return this.research[id] || 0; }
   /** Fold every researched effect into plain numbers, and hand price and speed to the Economy. */
   applyMods() {
-    const m = { price: 1, pace: 1, speed: 1, workerSpeed: 1, wage: 1, upkeep: 1, storage: 1, routeRate: 1, contractPay: 1, contractSlots: 0, offlineShare: null, offlineCap: null, routes: false,
+    const m = { price: 1, pace: 1, speed: 1, workerSpeed: 1, playerSpeed: 1, reach: 1, wage: 1, upkeep: 1, storage: 1, routeRate: 1, contractPay: 1, contractSlots: 0, offlineShare: null, offlineCap: null, routes: false,
       hold: 1, voyage: 1, premium: 0, autoSail: false,   // the port: the hold's size, the voyage's time, the premium added, a ship that sails by itself when full
       autoDeliver: false, autoAccept: false, autoBuy: false, researchCost: 1, truckFee: 1, clientBonus: 1, forecast: false,
       capacity: 1, crew: 0,     // these two are the store's: what the player carries, and extra workers in every yard

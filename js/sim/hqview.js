@@ -138,6 +138,8 @@ export function modRows(mods, { capacity, slots }) {
   if (off(pace)) rows.push(["Workers' motivation", signed(pace)]);
   if (off(speed)) rows.push(['Machine speed', signed(speed)]);
   if (off(walk)) rows.push(['Workers walk', signed(walk)]);
+  if (off(mods.playerSpeed ?? 1)) rows.push(['You walk', signed(mods.playerSpeed)]);
+  if (off(mods.reach ?? 1)) rows.push(['Your reach at a pad', signed(mods.reach)]);
   if (off(mods.price)) rows.push(['Selling prices', signed(mods.price)]);
   if (off(mods.contractPay)) rows.push(['Contract pay', signed(mods.contractPay)]);
   if (off(mods.wage)) rows.push(['Wages and salaries', signed(mods.wage)]);
@@ -306,3 +308,31 @@ export function profitShare(profit, income) {
  * @param marks  the values of the lines, top down  @param show  how a value is written
  */
 export function axisMarks(marks, show) { return marks.filter((v, i) => i === 0 || show(v) !== show(marks[i - 1])); }
+
+/**
+ * The empire at a glance, for the map of worlds on the Expansion tab: every world with how many of its yards are open,
+ * what it keeps a second, and the one thing to know about it. Nothing here is guessed: a world that is not loaded is
+ * known by its open yards and by what it brought in when the player left it.
+ * @param states  Company.worldStates(): [{ id, name, yards, state, lock, cost, ... }]
+ * @param open    n => how many yards of world n are open
+ * @param keeps   n => dollars a second world n keeps after its costs: the loaded world as the top bar shows it, another as it was left
+ * @returns the states, each with `open` (yards), `share` (0 to 1), `keeps` (null for a world that is not open), `needs`
+ *          (a line, or '') and `alert` (true when the line asks for the player)
+ */
+export function empireRows(states, open, keeps) {
+  return (Array.isArray(states) ? states : []).map(w => {
+    const mine = w.state === 'here' || w.state === 'open';
+    const yards = mine ? Math.max(0, Math.min(w.yards, Math.floor(Number(open(w.id)) || 0))) : 0, left = w.yards - yards;
+    const rate = mine ? Number(keeps(w.id)) || 0 : null;
+    let needs = '', alert = false;
+    if (w.state === 'open' && !(rate > 0)) { needs = 'It brings in nothing: no yard of it was earning when you left.'; alert = true; }
+    else if (mine) needs = left > 0 ? `${left} yard${left === 1 ? '' : 's'} still to open.` : 'Every yard is open.';
+    else if (w.state === 'ready') { needs = 'Ready to open.'; alert = true; }
+    return { ...w, open: yards, share: w.yards > 0 ? yards / w.yards : 0, keeps: rate, needs, alert };
+  });
+}
+/** The sums over empireRows: { worlds, of, yards, yardsOf, keeps }: the worlds and yards that are open, of how many, and what they keep a second together. */
+export function empireTotals(rows) {
+  const mine = rows.filter(r => r.keeps != null);
+  return { worlds: mine.length, of: rows.length, yards: mine.reduce((n, r) => n + r.open, 0), yardsOf: rows.reduce((n, r) => n + r.yards, 0), keeps: mine.reduce((n, r) => n + r.keeps, 0) };
+}
