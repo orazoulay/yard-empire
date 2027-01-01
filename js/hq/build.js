@@ -106,7 +106,7 @@ export class HqBuild {
     if (list.length < 2) return null;
     const far = this.game.econ.farRate;
     const cards = list.map(w => h('article', { class: 'hq-card place' + (w.state === 'here' ? ' here' : '') },
-      h('header', {}, h('h4', { text: `${w.icon} ${w.name}` }),
+      h('header', {}, h('h4', { text: w.name }),
         h('span', { class: 'hq-chip ' + (w.state === 'here' ? 'good' : w.state === 'open' ? '' : 'dim'), text: w.state === 'here' ? 'You are here' : w.state === 'open' ? 'Open' : `${w.yards} yards` })),
       h('div', { class: 'hq-sub', text: w.pitch }),
       w.state === 'locked' ? h('ul', { class: 'hq-needs' }, h('li', { text: 'Still to do: ' + w.lock })) : null,
